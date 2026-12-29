@@ -13,7 +13,7 @@ Drag the purple orb to move it. Click MIC to close the microphone or enable it a
 Say “Hey Orbit” followed by one command, or wait for Listening and speak within six seconds.
 
 - “What's my plan?” or “Read my day” reads remaining iCloud events, including all-day events.
-- “Open Chrome” launches Google Chrome. “Open Chat GPT” opens chatgpt.com in the default browser.
+- “Open Chrome” launches Google Chrome. “Open Chat GPT” opens chatgpt.com in Chrome. Both use the Default Chrome profile unless %LOCALAPPDATA%\OrbitAssistant\chrome-profile.txt specifies a directory such as Profile 2.
 - “Open Gmail” opens the web inbox. “Clean up mail” or “Delete emails” opens a review window only.
 - “Mute microphone” closes the listener. Click MIC to resume.
 
@@ -21,7 +21,7 @@ The listener matches a fixed set of phrases and never executes arbitrary dictate
 
 ## Apple Calendar
 
-Check the account listed under Calendars on the iPhone. Only calendars hosted in iCloud are queried. Google and Exchange calendars displayed by Apple Calendar are separate. Use [Apple Account](https://account.apple.com/) → Sign-In and Security → App-Specific Passwords to create a dedicated password with two-factor authentication. In Orbit → Apple Calendar, enter your Apple Account address and that app-specific password, save and click Check calendar. Never enter your main Apple password. The app queries iCloud over HTTPS using CalDAV and makes no calendar edits.
+Check the account listed under Calendars on the iPhone. Only calendars hosted in iCloud are queried. Google and Exchange calendars displayed by Apple Calendar are separate. Use [Apple Account](https://account.apple.com/) → Sign-In and Security → App-Specific Passwords to create a dedicated password with two-factor authentication. In Orbit → Apple Calendar, enter your Apple Account address and that app-specific password, click Test and save. Orbit verifies access before replacing an existing login. Never enter your main Apple password. The app queries iCloud over HTTPS using CalDAV and makes no calendar edits.
 
 ## Optional Gmail cleanup
 

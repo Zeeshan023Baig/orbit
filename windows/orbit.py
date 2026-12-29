@@ -1,4 +1,4 @@
-import ctypes, json, math, os, queue, threading, webbrowser
+import sys, ctypes, json, math, os, queue, threading, webbrowser
 import tkinter as tk
 from tkinter import ttk, filedialog, messagebox
 from PIL import Image, ImageDraw, ImageTk
@@ -131,6 +131,9 @@ def settings(tab=0):
     label(cal,'Apple Account email')
     user=ttk.Entry(cal,width=52)
     user.pack(anchor='w')
+    previous=svc.vault.get_password(svc.SERVICE,'calendar')
+    if previous:
+        user.insert(0,json.loads(previous)[0])
     label(cal,'App-specific password only • Generate under Sign-In and Security → App-Specific Passwords')
     password=ttk.Entry(cal,width=52,show='*')
     password.pack(anchor='w')
@@ -138,11 +141,12 @@ def settings(tab=0):
         if '@' not in user.get() or not password.get():
             info.set('Enter your email and app-specific password.')
             return
-        svc.vault.set_password(svc.SERVICE,'calendar',json.dumps([user.get().strip(),password.get().strip()]))
+        identity=user.get().strip()
+        secret=password.get().strip()
         password.delete(0,'end')
-        info.set('Saved. Test the connection below.')
-    button(cal,'Save locally',save)
-    button(cal,'Check calendar',lambda:run(svc.agenda,lambda answer:info.set(answer[:145]),'Check your app-specific password and iCloud connection.'))
+        run(lambda:svc.check_calendar(identity,secret),info.set,'Could not save the verified login.')
+    button(cal,'Test and save',save)
+    button(cal,'Check saved calendar',lambda:run(svc.check_calendar,info.set,'Calendar check failed.'))
     button(cal,'Forget calendar login',lambda:forget('calendar'))
     label(mail,'Use your Google desktop OAuth client JSON. Access includes reading and modifying Gmail. Review up to 10 inbox messages per search.')
     def connect():
@@ -239,5 +243,7 @@ def paint():
 pump()
 paint()
 worker(start)
+if '--calendar' in sys.argv:
+    root.after(350,settings)
 root.mainloop()
 

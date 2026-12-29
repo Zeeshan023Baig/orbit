@@ -10,10 +10,10 @@ MAIL = 'https://gmail.googleapis.com/gmail/v1/users/me/'
 ROOT = Path(os.environ['LOCALAPPDATA']) / SERVICE
 
 
-def agenda():
+def agenda(credentials=None):
     import caldav
 
-    raw = vault.get_password(SERVICE, 'calendar')
+    raw = credentials or vault.get_password(SERVICE, 'calendar')
     if not raw:
         return 'Please connect iCloud Calendar in Orbit settings first.'
     user, password = json.loads(raw)
@@ -94,14 +94,34 @@ def trash(account, ids):
     return 'Moved to Trash.'
 
 
+def check_calendar(user=None, password=None):
+    candidate = json.dumps([user, password]) if user else None
+    try:
+        result = agenda(candidate)
+    except Exception as err:
+        status = getattr(err, 'status', None)
+        if status in (401, 403):
+            return f'Apple denied access ({status}). Check the Apple Account email and use a fresh app-specific password. Saved login unchanged.'
+        return 'Calendar check failed. Check the network and iCloud service. Saved login unchanged.'
+    if candidate:
+        vault.set_password(SERVICE, 'calendar', candidate)
+        return 'Connected. Your verified calendar login is saved.'
+    return result if result.startswith('Please connect') else 'Connected. Orbit can read your iCloud schedule.'
+
+
 def launch(name):
-    if name == 'chat':
-        webbrowser.open('https://chatgpt.com/')
-        return 'Opening Chat GPT.'
+    profile_file = ROOT / 'chrome-profile.txt'
+    profile = profile_file.read_text(encoding='utf-8-sig').strip() if profile_file.exists() else 'Default'
+    if not re.fullmatch(r'Default|Profile [0-9]+', profile):
+        return 'Check the Orbit Chrome profile setting.'
     for root in ('PROGRAMFILES','PROGRAMFILES(X86)','LOCALAPPDATA'):
         exe = Path(os.environ.get(root,'C:/Program Files'))/'Google/Chrome/Application/chrome.exe'
         if exe.is_file():
-            subprocess.Popen([str(exe)])
-            return 'Opening Chrome.'
+            args = [str(exe), '--profile-directory=' + profile]
+            if name == 'chat':
+                args.append('https://chatgpt.com/')
+            else:
+                args.append('--new-window')
+            subprocess.Popen(args)
+            return 'Opening Chat GPT.' if name == 'chat' else 'Opening Chrome.'
     return 'Chrome was not found.'
-
