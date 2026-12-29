@@ -1,0 +1,243 @@
+import ctypes, json, math, os, queue, threading, webbrowser
+import tkinter as tk
+from tkinter import ttk, filedialog, messagebox
+from PIL import Image, ImageDraw, ImageTk
+import services as svc
+
+mutex=ctypes.windll.kernel32.CreateMutexW(None,False,'Local\\OrbitAssistant_v1')
+if ctypes.windll.kernel32.GetLastError()==183:
+    raise SystemExit
+ctypes.windll.user32.SetProcessDPIAware()
+root=tk.Tk()
+root.title('Orbit')
+root.overrideredirect(True)
+key='#010102'
+root.attributes('-topmost',True,'-transparentcolor',key)
+root.geometry(f'156x185+{root.winfo_screenwidth()-190}+{max(40,root.winfo_screenheight()-305)}')
+canvas=tk.Canvas(root,bg=key,highlightthickness=0)
+canvas.pack(fill='both',expand=True)
+flag=svc.ROOT/'muted'
+muted=threading.Event()
+if flag.exists():
+    muted.set()
+updates=queue.Queue()
+status=tk.StringVar(value='Loading')
+phase=0
+panel=None
+
+
+def post(fn,*args):
+    updates.put((fn,args))
+
+
+def pump():
+    while not updates.empty():
+        fn,args=updates.get()
+        try:
+            fn(*args)
+        except tk.TclError:
+            pass
+    root.after(80,pump)
+
+
+def worker(fn):
+    threading.Thread(target=fn,daemon=True).start()
+
+
+def toggle():
+    if muted.is_set():
+        flag.unlink(missing_ok=True)
+        muted.clear()
+        status.set('Starting')
+    else:
+        muted.set()
+        flag.touch()
+
+
+def dispatch(cmd):
+    if cmd in ('chrome','chat'):
+        return svc.launch(cmd)
+    if cmd=='gmail':
+        webbrowser.open('https://mail.google.com/')
+        return 'Opening Gmail.'
+    if cmd=='mute':
+        post(toggle)
+        return ''
+    if cmd=='mail':
+        post(settings,1)
+        return 'Review your messages on screen.'
+    if cmd=='plan':
+        try:
+            return svc.agenda()
+        except Exception:
+            return 'I could not read iCloud Calendar. Check your connection and Orbit settings.'
+    return 'Try open Chrome, open Chat GPT, clean up mail, or read my day.'
+
+
+def start():
+    try:
+        from speech import Voice
+        voice=Voice()
+        (svc.ROOT/'ready.txt').write_text(str(os.getpid()))
+        def report(value):
+            post(status.set,value)
+            if value in ('Ready','Mic error') and not (svc.ROOT/'mic-status.txt').exists():
+                (svc.ROOT/'mic-status.txt').write_text(value)
+        report('Muted' if muted.is_set() else 'Starting')
+        voice.listen(muted,report,dispatch)
+    except Exception as exc:
+        (svc.ROOT/'error.txt').write_text(type(exc).__name__)
+        post(status.set,'Setup error')
+
+
+def settings(tab=0):
+    global panel
+    if panel and panel.winfo_exists():
+        panel.lift()
+        panel.tabs.select(tab)
+        return
+    panel=w=tk.Toplevel(root)
+    w.title('Orbit  /  Connections')
+    w.geometry('770x490')
+    w.attributes('-topmost',True)
+    tabs=w.tabs=ttk.Notebook(w)
+    tabs.pack(fill='both',expand=True,padx=16,pady=12)
+    cal,mail,help_tab=[ttk.Frame(tabs,padding=16) for _ in range(3)]
+    for frame,name in zip((cal,mail,help_tab),('Apple Calendar','Gmail cleanup','Commands')):
+        tabs.add(frame,text=name)
+    tabs.select(tab)
+    info=tk.StringVar(value='Credentials are saved in Windows Credential Manager.')
+    ttk.Label(w,textvariable=info,wraplength=710).pack(pady=6)
+    def run(task,done,error):
+        info.set('Working…')
+        def job():
+            try:
+                result=task()
+                if w.winfo_exists():
+                    post(done,result)
+            except Exception:
+                post(info.set,error)
+        worker(job)
+    def forget(slot):
+        if svc.vault.get_password(svc.SERVICE,slot):
+            svc.vault.delete_password(svc.SERVICE,slot)
+        info.set('Local credential removed. Revoke access in your account settings if needed.')
+    def label(parent,text):
+        ttk.Label(parent,text=text,wraplength=690,justify='left').pack(anchor='w',pady=6)
+    def button(parent,title,fn):
+        ttk.Button(parent,text=title,command=fn).pack(anchor='w',pady=4)
+    label(cal,'Read today’s remaining iCloud events. Calendars hosted by Google or Exchange are separate.')
+    button(cal,'Open Apple Account',lambda:webbrowser.open('https://account.apple.com/'))
+    label(cal,'Apple Account email')
+    user=ttk.Entry(cal,width=52)
+    user.pack(anchor='w')
+    label(cal,'App-specific password only • Generate under Sign-In and Security → App-Specific Passwords')
+    password=ttk.Entry(cal,width=52,show='*')
+    password.pack(anchor='w')
+    def save():
+        if '@' not in user.get() or not password.get():
+            info.set('Enter your email and app-specific password.')
+            return
+        svc.vault.set_password(svc.SERVICE,'calendar',json.dumps([user.get().strip(),password.get().strip()]))
+        password.delete(0,'end')
+        info.set('Saved. Test the connection below.')
+    button(cal,'Save locally',save)
+    button(cal,'Check calendar',lambda:run(svc.agenda,lambda answer:info.set(answer[:145]),'Check your app-specific password and iCloud connection.'))
+    button(cal,'Forget calendar login',lambda:forget('calendar'))
+    label(mail,'Use your Google desktop OAuth client JSON. Access includes reading and modifying Gmail. Review up to 10 inbox messages per search.')
+    def connect():
+        path=filedialog.askopenfilename(parent=w,filetypes=[('Google desktop credentials','*.json')])
+        if path:
+            w.attributes('-topmost',False)
+            run(lambda:svc.connect_mail(path),lambda email:info.set('Connected '+email),'Google sign-in failed. Check the OAuth desktop client and test user.')
+    bar=ttk.Frame(mail)
+    bar.pack(fill='x')
+    for name,fn in [('Connect Gmail',connect),('Forget Gmail',lambda:forget('gmail')),('Google Cloud',lambda:webbrowser.open('https://console.cloud.google.com/'))]:
+        ttk.Button(bar,text=name,command=fn).pack(side='left',padx=3)
+    query=ttk.Entry(mail)
+    query.insert(0,'category:promotions older_than:30d')
+    query.pack(fill='x',pady=6)
+    rows=tk.Listbox(mail,selectmode='extended',height=9,exportselection=False)
+    data=[]
+    def show(result):
+        account,items=result
+        rows.delete(0,'end')
+        data.clear()
+        data.extend((account,items))
+        for _,label_text in items:
+            rows.insert('end',label_text)
+        info.set(f'{account} • {len(items)} results. Ctrl-click to select several.')
+    def find():
+        term=query.get().strip()
+        if term:
+            show(('',[]))
+            run(lambda:svc.preview(term),show,'Connect Gmail or check your search and network.')
+    button(mail,'Preview inbox matches',find)
+    rows.pack(fill='x')
+    scroll=ttk.Scrollbar(mail,orient='horizontal',command=rows.xview)
+    rows.config(xscrollcommand=scroll.set)
+    scroll.pack(fill='x')
+    def remove():
+        if not data or not rows.curselection():
+            return
+        account,items=data
+        chosen=[items[i] for i in rows.curselection()]
+        if messagebox.askyesno('Move to Gmail Trash?',account+'\n\n'+'\n'.join(x[1][:95] for x in chosen)+f'\n\nMove these {len(chosen)} messages to Trash?',parent=w,default='no'):
+            show(('',[]))
+            run(lambda:svc.trash(account,[x[0] for x in chosen]),info.set,'Could not verify all moves. Check Gmail before retrying.')
+    button(mail,'Move selected to Trash…',remove)
+    label(help_tab,'Say “Hey Orbit” followed by a command in the same sentence, or pause until Listening appears.')
+    label(help_tab,'Open Chrome    •    Open Chat GPT    •    Open Gmail\nWhat’s my plan?    •    Read my day    •    Clean up mail    •    Mute microphone')
+    label(help_tab,'Drag the orb to move it. Click MIC to mute or resume. Right-click for settings or exit. The mic closes while muted. No recordings or transcripts are saved.')
+    label(help_tab,'Voice detection happens locally. Siri and the Windows app operate separately.')
+    button(help_tab,'Exit Orbit',root.destroy)
+
+
+def frame(active):
+    image=Image.new('RGB',(240,240),key)
+    draw=ImageDraw.Draw(image)
+    for r in range(110,0,-1):
+        t=1-r/110
+        color=(int(34+138*t),int(15+85*t),int(65+186*t)) if active else (43,39,57)
+        draw.ellipse((120-r,120-r,120+r,120+r),fill=color)
+    for i in range(10):
+        draw.ellipse((27+i,63-i*3,213-i,177+i*3),outline=('#c8a4ff' if active else '#716d86'),width=2)
+    return ImageTk.PhotoImage(image.resize((110,110),Image.Resampling.LANCZOS))
+
+
+images=[frame(False),frame(True)]
+orb=canvas.create_image(78,56,image=images[1])
+canvas.create_rectangle(12,112,144,179,fill='#190f29',outline='#593f7d')
+label_id=canvas.create_text(78,126,fill='#f3edff',font=('Segoe UI',10,'bold'))
+switch=canvas.create_text(49,157,fill='#b7ffdb',font=('Segoe UI',10,'bold'),tags='mic')
+canvas.create_text(120,157,text='⚙',font=('Segoe UI Symbol',15),fill='#d8bbff',tags='gear')
+canvas.tag_bind('mic','<Button-1>',lambda e:toggle())
+canvas.tag_bind('gear','<Button-1>',lambda e:settings())
+menu=tk.Menu(root,tearoff=0)
+menu.add_command(label='Connections',command=settings)
+menu.add_command(label='Gmail cleanup',command=lambda:settings(1))
+menu.add_command(label='Voice commands',command=lambda:settings(2))
+menu.add_command(label='Mute / resume',command=toggle)
+menu.add_command(label='Exit Orbit',command=root.destroy)
+canvas.bind('<Button-3>',lambda e:menu.tk_popup(e.x_root,e.y_root))
+def drag(e):
+    root.geometry(f'+{max(0,e.x_root-78)}+{max(0,e.y_root-55)}')
+canvas.tag_bind(orb,'<B1-Motion>',drag)
+
+
+def paint():
+    global phase
+    phase+=.23
+    on=not muted.is_set()
+    canvas.itemconfig(orb,image=images[int(on)])
+    canvas.coords(orb,78,56+(3*math.sin(phase) if on else 0))
+    canvas.itemconfig(label_id,text=status.get() if on else 'Muted')
+    canvas.itemconfig(switch,text='● MIC ON' if on else '○ MIC OFF',fill='#a1fbd5' if on else '#ffacba')
+    root.after(90,paint)
+
+
+pump()
+paint()
+worker(start)
+root.mainloop()
+

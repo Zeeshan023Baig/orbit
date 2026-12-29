@@ -1,0 +1,12 @@
+work/
+outputs/
+HARDWARE.md
+__pycache__/
+*.pyc
+*.json
+*.onnx
+*.zip
+*.env
+.venv/
+venv/
+*.log
