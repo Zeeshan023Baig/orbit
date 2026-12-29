@@ -21,7 +21,7 @@ The listener matches a fixed set of phrases and never executes arbitrary dictate
 
 ## Apple Calendar
 
-Check the account listed under Calendars on the iPhone. Only calendars hosted in iCloud are queried. Google and Exchange calendars displayed by Apple Calendar are separate. Use [Apple Account](https://account.apple.com/) → Sign-In and Security → App-Specific Passwords to create a dedicated password with two-factor authentication. In Orbit → Apple Calendar, enter your Apple Account address and that app-specific password, click Test and save. Orbit verifies access before replacing an existing login. Never enter your main Apple password. The app queries iCloud over HTTPS using CalDAV and makes no calendar edits.
+Check the account listed under Calendars on the iPhone. Only calendars hosted in iCloud are queried. Google and Exchange calendars displayed by Apple Calendar are separate. Use [Apple Account](https://account.apple.com/) → Sign-In and Security → App-Specific Passwords to create a dedicated password with two-factor authentication. In Orbit → Apple Calendar, enter the email or international phone number shown in Apple Account sign-in settings and that app-specific password, then click Test and save. Orbit verifies access before replacing an existing login. Never enter your main Apple password. The app queries iCloud over HTTPS using CalDAV and makes no calendar edits.
 
 ## Optional Gmail cleanup
 

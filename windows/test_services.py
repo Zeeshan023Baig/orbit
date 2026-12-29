@@ -6,6 +6,13 @@ import services
 
 
 class Checks(TestCase):
+    def test_apple_identifiers(self):
+        self.assertEqual(services.apple_login('+1 (202) 555-0100'), '+12025550100')
+        self.assertEqual(services.apple_login(' a@example.org '), 'a@example.org')
+        for invalid in ('', '12345', 'abc', 'foo@'):
+            with self.assertRaises(ValueError):
+                services.apple_login(invalid)
+
     @patch('services.subprocess.Popen')
     @patch('services.Path.is_file', return_value=True)
     @patch('services.Path.exists', return_value=False)
@@ -22,13 +29,13 @@ class Checks(TestCase):
         error=Exception()
         error.status=403
         agenda.side_effect=error
-        self.assertIn('403', services.check_calendar('test','dummy'))
+        self.assertIn('403', services.check_calendar('test@example.org','dummy'))
         vault.set_password.assert_not_called()
 
     @patch('services.vault')
     @patch('services.agenda', return_value='No remaining iCloud events today.')
     def test_verified_login(self, agenda, vault):
-        self.assertIn('Connected',services.check_calendar('test','dummy'))
+        self.assertIn('Connected',services.check_calendar('test@example.org','dummy'))
         vault.set_password.assert_called_once()
 
     @patch('services.vault')

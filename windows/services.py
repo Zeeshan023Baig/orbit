@@ -94,14 +94,24 @@ def trash(account, ids):
     return 'Moved to Trash.'
 
 
+def apple_login(identity):
+    value = identity.strip()
+    if re.fullmatch(r'[^@\s]+@[^@\s]+', value):
+        return value
+    phone = re.sub(r'[\s()-]', '', value)
+    if re.fullmatch(r'\+[1-9][0-9]{6,14}', phone):
+        return phone
+    raise ValueError('Use your Apple Account email or phone number including the country code.')
+
+
 def check_calendar(user=None, password=None):
-    candidate = json.dumps([user, password]) if user else None
+    candidate = json.dumps([apple_login(user), password]) if user else None
     try:
         result = agenda(candidate)
     except Exception as err:
         status = getattr(err, 'status', None)
         if status in (401, 403):
-            return f'Apple denied access ({status}). Check the Apple Account email and use a fresh app-specific password. Saved login unchanged.'
+            return f'Apple denied access ({status}). Check the Apple sign-in ID and app-specific password. Saved login unchanged.'
         return 'Calendar check failed. Check the network and iCloud service. Saved login unchanged.'
     if candidate:
         vault.set_password(SERVICE, 'calendar', candidate)
