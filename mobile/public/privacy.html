@@ -1,0 +1,15 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Privacy | Orbit Pocket</title>
+<style>body{background:#10101b;color:#f7f6ff;font:17px/1.6 system-ui;max-width:42rem;padding:2rem;margin:auto}a,h2{color:#c1a1ff}h2{font-size:1.25rem;margin-top:2rem}</style>
+<main><a href="/">Orbit Pocket</a>
+<h1>Privacy in Orbit</h1>
+<p>Orbit Desktop Assistant and Orbit Pocket are personal tools for a single owner. Keep the private pairing link safe. Anyone with that link can read the shared agenda and tasks.</p>
+<h2>Google Calendar</h2>
+<p>Pocket uses Google sign-in to check the account email. It requests read-only access to events on calendars you own. The Vercel server reads the next ten days on your primary calendar, filters cancelled and declined invitations and returns event titles and times to paired devices. Live event details pass through the server in readable form.</p>
+<p>Pocket stores an encrypted refresh token in private Vercel Blob storage until replaced or deleted. Vercel hosts the decryption key separately in production settings. A short-lived encrypted cookie allows repeat updates. The browser remembers the pairing link locally.</p>
+<h2>Windows and saved data</h2>
+<p>Windows uses separate Google credentials to read your schedule, add confirmed events and review mail for cleanup. Pocket has no Gmail access. Windows can also upload a separately encrypted copy of tasks and upcoming events to Vercel. The snapshot key stays on paired devices. Pausing Windows sync leaves that copy available.</p>
+<h2>Controls</h2>
+<p>Use Forget this device to remove local pairing and remove any saved private links. To stop Google access, remove Orbit in <a href="https://myaccount.google.com/connections">Google Account connections</a>. This can affect Windows too. The owner can delete the stored files in the project's Vercel Blob dashboard. Revoking Google access alone does not erase saved copies.</p>
+<p>Google data is used for these personal features and is not sold or used for advertising. For help, use the support email on the Google consent screen.</p></main></html>

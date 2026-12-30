@@ -28,8 +28,10 @@ footer{text-align:center;font-size:12px;color:#b2abbc}#message{margin:3em 0}.row
 <div class="hero"><svg viewBox="-90 -90 180 180" aria-hidden="true"><circle r="84" opacity=".3"/><circle r="4" cx="0" cy="-84" fill="currentColor"/></svg>
 <small id="date"></small><h1>My day</h1><div id="sync" role="status"></div></div>
 <section id="calendar" hidden><div class="between"><h2>Agenda</h2><small>Phone time</small></div>
-<nav><button data-day="today">Today</button><button data-day="tomorrow">Tomorrow</button><button data-day="weekend">Weekend</button></nav><div id="agenda"></div></section>
+<nav><button data-day="today">Today</button><button data-day="tomorrow">Tomorrow</button><button data-day="weekend">Weekend</button></nav>
+<div id="agenda"></div><p><small id="source">Windows snapshot</small></p>
+<button hidden id="google">Connect Google Calendar</button></section>
 <section id="todo" hidden><div class="between"><h2>Tasks</h2><small id="count"></small></div><div id="tasks"></div></section>
 <section><div class="between"><h2>Headlines</h2><small id="feedtime"></small></div><div id="news"></div></section>
-<button id="devices" hidden>Forget this device</button><footer>Orbit Pocket · Read only</footer></main>
+<button id="devices" hidden>Forget this device</button><footer>Orbit Pocket · Read only · <a class="accent" href="/privacy.html">Privacy</a></footer></main>
 <script src="/app.js"></script></body></html>

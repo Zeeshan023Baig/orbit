@@ -5,6 +5,50 @@ from services import ROOT
 from brain import Conversation, route
 from piper_tts import PiperVoice
 
+_HOURS = 'one two three four five six seven eight nine ten eleven twelve'.split()
+_SMALL = ('zero one two three four five six seven eight nine ten eleven twelve '
+          'thirteen fourteen fifteen sixteen seventeen eighteen nineteen').split()
+_CLOCK = re.compile(
+    r'(?<![\w:])([01]?\d|2[0-3]):([0-5]\d)(?:[ \t]*([ap])\.?m)?(?!\w|:\d)',
+    re.I)
+
+def _minute_words(n):
+    if n < 10:
+        return 'oh ' + _SMALL[n]
+    if n < 20:
+        return _SMALL[n]
+    return ('', '', 'twenty', 'thirty', 'forty', 'fifty')[n // 10] + (
+        ' ' + _SMALL[n % 10] if n % 10 else '')
+
+def spoken_times(text):
+    def clock(match):
+        hour, minute = int(match[1]), int(match[2])
+        if match[3]:
+            if not 1 <= hour <= 12:
+                return match[0]
+            hour = hour % 12 + (12 if match[3].lower() == 'p' else 0)
+        # An unqualified single-digit hour doesn't specify morning or evening.
+        known = bool(match[3]) or len(match[1]) == 2
+        label = _HOURS[hour % 12 - 1]
+        period = 'morning' if hour < 12 else 'afternoon' if hour < 18 else 'evening'
+        suffix = f' in the {period}' if known else ''
+        if minute == 0:
+            if known and hour in (0, 12):
+                return 'midnight' if hour == 0 else 'noon'
+            return label + " o'clock" + suffix
+        if minute % 5:
+            return label + ' ' + _minute_words(minute) + suffix
+        before = minute > 30
+        target = (hour + int(before)) % 24
+        amount = 60 - minute if before else minute
+        phrase = {5:'five', 15:'quarter', 30:'half'}.get(amount) or _minute_words(amount)
+        if known and target in (0, 12):
+            destination = 'midnight' if target == 0 else 'noon'
+        else:
+            destination = _HOURS[target % 12 - 1] + suffix
+        return phrase + (' to ' if before else ' past ') + destination
+    return _CLOCK.sub(clock, text)
+
 COMMANDS = {
     "add event":"event", "add an event":"event",
     "what's my plan":"plan", "what is my plan":"plan", "what's my plan today":"plan",
@@ -112,6 +156,7 @@ class Voice:
         return data.getvalue()
 
     def speak(self, text, muted, public=False):
+        text = spoken_times(text)
         if public and not muted.is_set():
             import eleven_voice
             clip = eleven_voice.render(text)
