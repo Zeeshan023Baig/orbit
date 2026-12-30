@@ -22,6 +22,10 @@ DATE = r'\b(day after tomorrow|tomorrow|today|tonight|' + '|'.join(DAYS) + r')\b
 
 def route(text):
     '''Only user speech can select a local operation.'''
+    import online
+    lookup = online.intent(text)
+    if lookup:
+        return lookup
     text = ' '.join(text.lower().strip(' .?!').split())
     if re.fullmatch(r"cancel|never mind|stop", text) or re.search(
             r"\b(do not|don't|dont|never)\b.*\b(open|start|add|create|schedule|launch|mute|read|show)\b", text):

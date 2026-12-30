@@ -63,11 +63,11 @@ def event_dialog(ask, save, muted, details=None):
     details = dict(details or {})
     title = details.get('title') or ask('What should I call the event?')
     if not title or title in ('cancel','stop','never mind') or len(title)>140:
-        return 'Cancelled.'
+        return 'No problem. Nothing was saved.'
     for _ in range(2):
         when = details.pop('when', '') or ask('When? Say tomorrow at five thirty P M, or a weekday and time.')
         if not when or when in ('cancel','stop','never mind'):
-            return 'Cancelled.'
+            return 'No problem. Nothing was saved.'
         try:
             start = event_time(when, datetime.now())
             break
@@ -79,11 +79,11 @@ def event_dialog(ask, save, muted, details=None):
                  'forty five minutes':45, 'an hour':60, 'one hour':60, 'two hours':120}
     minutes = durations.get(details.get('length')) or durations.get(ask('How long? Say thirty minutes, one hour, or two hours.'))
     if not minutes:
-        return 'Duration unclear. Cancelled.'
+        return 'Sorry, I missed the duration. I have left your calendar unchanged.'
     end = (start.astimezone(timezone.utc)+timedelta(minutes=minutes)).astimezone()
     prompt = f'{title}. {start:%A, %B %d at %I:%M %p}, for {minutes} minutes. Say confirm event, or cancel.'
     if ask(prompt) != 'confirm event' or muted.is_set():
-        return 'Cancelled.'
+        return 'No problem. Nothing was saved.'
     if start <= datetime.now().astimezone():
         return 'That time has passed. Cancelled.'
     try:
@@ -111,7 +111,13 @@ class Voice:
             self.voice.synthesize_wav(text, f)
         return data.getvalue()
 
-    def speak(self, text, muted):
+    def speak(self, text, muted, public=False):
+        if public and not muted.is_set():
+            import eleven_voice
+            clip = eleven_voice.render(text)
+            if clip and not muted.is_set():
+                winsound.PlaySound(clip, winsound.SND_MEMORY)
+                return
         for line in re.split(r'(?<=\.)\s+',text):
             if muted.is_set():
                 break
@@ -128,7 +134,7 @@ class Voice:
             if muted.is_set():
                 return ''
             status('Speaking')
-            self.speak(prompt, muted)
+            self.speak(prompt, muted, public=prompt.startswith(('What should','When?','How long?')) and 'confirm event' not in prompt)
             if muted.is_set():
                 return ''
             rec = vosk.KaldiRecognizer(self.model, 16000)
@@ -172,7 +178,14 @@ class Voice:
     def respond(self, words, muted, status, dispatch):
         import services
         cmd, data = route(words)
+        self.public = cmd in ('news','weather','wiki','chrome','chat','dashboard')
+        if cmd in ('news','wiki','weather','search'):
+            import online
+            status('Looking up')
+            return online.answer(cmd,data)
         if cmd == 'talk':
+            from eleven_voice import CHAT_OPT_IN
+            self.public = CHAT_OPT_IN.exists()
             status('Thinking')
             return self.chat.answer(data)
         if cmd == 'event':
@@ -237,14 +250,15 @@ class Voice:
             if cmd and not muted.is_set():
                 status('Working')
                 try:
+                    self.public = cmd in ('chrome','chat','help','dashboard')
                     if cmd == 'natural':
                         words = self.transcribe(spoken, result, elapsed)
-                        reply = self.respond(words,muted,status,dispatch) if words and not muted.is_set() else 'Could you repeat that?'
+                        reply = self.respond(words,muted,status,dispatch) if words and not muted.is_set() else 'Sorry, could you say that again?'
                     else:
                         reply=self.create_event(muted,status) if cmd=='event' else dispatch(cmd)
                     if reply and not muted.is_set():
                         status('Speaking')
-                        self.speak(reply,muted)
+                        self.speak(reply,muted,public=self.public)
                 except Exception:
                     status('Check setup')
                     time.sleep(3)

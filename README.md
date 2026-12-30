@@ -19,6 +19,22 @@ Say “Hey Orbit” followed by one command, or wait for Listening and speak wit
 
 The listener checks familiar commands first, then transcribes longer requests offline. Only supported actions can run. Model replies are spoken and never executed. It uses [Vosk](https://alphacephei.com/vosk/models) and [Piper Alan](https://huggingface.co/rhasspy/piper-voices/tree/main/en/en_GB/alan/medium). Audio and transcripts are processed locally without saving recordings. A wake phrase does not authenticate the speaker. Mute before private conversations or when others could hear your schedule.
 
+## Full-screen dashboard
+
+Double-click the floating orb, right-click and choose Dashboard, or say "Hey Orbit, open dashboard". Escape returns to the orb. Nebula, Tide and Ember are persistent dashboard themes. The agenda shows today, tomorrow and the weekend. Add tasks with optional reminders like "Call Sam @18:30" (today, 24-hour local time). Orbit must be running for reminder notifications. Tasks and the theme are saved in dashboard.json in the local app directory. Typed reply history is session-only. Click the answer to read it in full.
+
+## Online questions
+
+- "Hey Orbit, what's in the news today?" reads three recent headlines. The dashboard refreshes on opening or by clicking Refresh. Click a headline for the original article.
+- "Give me the latest Formula One news" sends the topic to Google News. General headlines use the India edition with BBC World as fallback. "World news" uses BBC. Headlines are filtered to the last 48 hours and sorted by publication time within the feed sample.
+- "Weather in Chennai" uses [Open-Meteo](https://open-meteo.com/) for geocoding and current conditions. Include a city.
+- "Look up black holes" reads a [Wikipedia](https://en.wikipedia.org/) introduction. "Search the web for cricket scores" opens a Google search in the default browser. You can type queries for difficult names.
+- These are specific online tools. Local chat has no unrestricted browser or live feed. The respective providers receive your lookup terms. External text is never dispatched as a command.
+
+## Optional ElevenLabs voice
+
+In Connections > Voice, use a key restricted to Text to Speech and User access on a free ElevenLabs plan. Set a credit limit in ElevenLabs. Orbit saves the key in Windows Credential Manager. Connecting uses a short greeting to check speech. Only public briefings, Wikipedia answers, weather, and selected routine prompts use George by default. Qwen responses require separate opt-in because reply text is sent for synthesis. Calendar details and mail use Piper locally. Orbit checks the free tier and available balance, and falls back to local speech for long replies, low credits or service errors. Use local voice only removes the saved key. Revoke it in ElevenLabs to disable it there.
+
 ## Optional local conversation
 
 Run .\windows\install.ps1 -LocalChat for a new installation or add -UseExisting to update an installed copy. The optional download includes portable Ollama and Qwen2.5 1.5B (about 2.8 GB combined before extraction). This configuration targets Windows with an NVIDIA GPU and nvidia-smi. It uses 127.0.0.1 port 11439. No paid model API is used.

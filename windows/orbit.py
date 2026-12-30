@@ -3,6 +3,8 @@ import tkinter as tk
 from tkinter import ttk, filedialog, messagebox
 from PIL import Image, ImageDraw, ImageTk
 import services as svc
+from dashboard import Dashboard
+import eleven_voice
 
 mutex=ctypes.windll.kernel32.CreateMutexW(None,False,'Local\\OrbitAssistant_v1')
 if ctypes.windll.kernel32.GetLastError()==183:
@@ -55,13 +57,17 @@ def toggle():
 
 
 def dispatch(cmd):
+    if cmd=='dashboard':
+        post(dashboard.open)
+        return 'Opening your dashboard.'
     if cmd in ('chrome','chat'):
         return svc.launch(cmd)
     if cmd=='gmail':
         webbrowser.open('https://mail.google.com/')
         return 'Opening Gmail.'
     if cmd=='mute':
-        post(toggle)
+        if not muted.is_set():
+            post(toggle)
         return ''
     if cmd=='mail':
         post(settings,1)
@@ -102,8 +108,8 @@ def settings(tab=3):
     w.attributes('-topmost',True)
     tabs=w.tabs=ttk.Notebook(w)
     tabs.pack(fill='both',expand=True,padx=16,pady=12)
-    cal,mail,help_tab,google=[ttk.Frame(tabs,padding=16) for _ in range(4)]
-    for frame,name in zip((cal,mail,help_tab,google),('Apple Calendar','Gmail cleanup','Commands','Google Calendar')):
+    cal,mail,help_tab,google,audio=[ttk.Frame(tabs,padding=16) for _ in range(5)]
+    for frame,name in zip((cal,mail,help_tab,google,audio),('Apple Calendar','Gmail cleanup','Commands','Google Calendar','Voice')):
         tabs.add(frame,text=name)
     tabs.select(tab)
     info=tk.StringVar(value='Credentials are saved in Windows Credential Manager.')
@@ -126,6 +132,32 @@ def settings(tab=3):
         ttk.Label(parent,text=text,wraplength=690,justify='left').pack(anchor='w',pady=6)
     def button(parent,title,fn):
         ttk.Button(parent,text=title,command=fn).pack(anchor='w',pady=4)
+    label(audio,'George  /  ElevenLabs  /  British English')
+    label(audio,'News, weather, Wikipedia and routine prompts use free credits. Calendar and email speech stays local. Cloud speech for Qwen replies is optional. If the service is unavailable, Orbit uses the local voice.')
+    label(audio,'Use a free-plan key with User and Text to Speech access. Connecting tests a short greeting using free credits.')
+    button(audio,'Open ElevenLabs keys',lambda:webbrowser.open('https://elevenlabs.io/app/developers/api-keys'))
+    api=ttk.Entry(audio,width=50,show='*')
+    api.pack(anchor='w',pady=7)
+    def link_voice():
+        secret=api.get().strip()
+        api.delete(0,'end')
+        run(lambda:eleven_voice.connect(secret),info.set,'Check the free plan, credits, User and Text to Speech permissions. Local voice remains available.')
+    button(audio,'Connect George',link_voice)
+    chat_audio=tk.BooleanVar(value=eleven_voice.CHAT_OPT_IN.exists())
+    def chat_policy():
+        if chat_audio.get():
+            eleven_voice.CHAT_OPT_IN.touch()
+        else:
+            eleven_voice.CHAT_OPT_IN.unlink(missing_ok=True)
+    ttk.Checkbutton(audio,text='Also send Qwen reply text to ElevenLabs for speech (uses free credits)',
+                    variable=chat_audio,command=chat_policy).pack(anchor='w',pady=5)
+    def local_voice():
+        chat_audio.set(False)
+        chat_policy()
+        forget(eleven_voice.SLOT)
+    button(audio,'Use local voice only',local_voice)
+    if svc.vault.get_password(svc.SERVICE,eleven_voice.SLOT):
+        info.set('ElevenLabs key stored. Local speech is available as a fallback.')
     label(google,'Read the rest of today on your primary Google calendar. Google takes priority over iCloud when connected.')
     label(google,'Connect Gmail first, then sign in with the same account. Say Hey Orbit, add an event. Confirm the details by saying confirm event.')
     button(google,'Connect Google Calendar',lambda:run(svc.connect_google_calendar,info.set,'Check Gmail setup and approve both calendar permissions for the same account.'))
@@ -201,6 +233,7 @@ def settings(tab=3):
             show(('',[]))
             run(lambda:svc.trash(account,[x[0] for x in chosen]),info.set,'Could not verify all moves. Check Gmail before retrying.')
     button(mail,'Move selected to Trash…',remove)
+    label(help_tab,'Double-click the orb for Dashboard. Try latest news, weather in Chennai, look up Mars or search the web for a topic.')
     label(help_tab,'Local Qwen chat: try Hey Orbit, explain a solar eclipse. Start each follow-up with Hey Orbit. Chat pauses when memory is low or the GPU is busy.')
     label(help_tab,'Try What am I doing this weekend? Or Schedule a gym session tomorrow at six PM for an hour.')
     label(help_tab,'Say “Hey Orbit” followed by a command in the same sentence, or pause until Listening appears.')
@@ -208,6 +241,9 @@ def settings(tab=3):
     label(help_tab,'Drag the orb to move it. Click MIC to mute or resume. Right-click for settings or exit. The mic closes while muted. No recordings or transcripts are saved.')
     label(help_tab,'Say Add an event, then give a title, day and time, and duration. Say confirm event to save. Voice detection happens locally. Siri and the Windows app operate separately.')
     button(help_tab,'Exit Orbit',root.destroy)
+
+
+dashboard=Dashboard(root,post,worker,status,muted,toggle,settings,dispatch)
 
 
 def frame(active):
@@ -231,6 +267,8 @@ canvas.create_text(120,157,text='⚙',font=('Segoe UI Symbol',15),fill='#d8bbff'
 canvas.tag_bind('mic','<Button-1>',lambda e:toggle())
 canvas.tag_bind('gear','<Button-1>',lambda e:settings())
 menu=tk.Menu(root,tearoff=0)
+menu.add_command(label='Dashboard',command=dashboard.open)
+menu.add_command(label='Voice settings',command=lambda:settings(4))
 menu.add_command(label='Connections',command=settings)
 menu.add_command(label='Gmail cleanup',command=lambda:settings(1))
 menu.add_command(label='Voice commands',command=lambda:settings(2))
@@ -240,6 +278,7 @@ canvas.bind('<Button-3>',lambda e:menu.tk_popup(e.x_root,e.y_root))
 def drag(e):
     root.geometry(f'+{max(0,e.x_root-78)}+{max(0,e.y_root-55)}')
 canvas.tag_bind(orb,'<B1-Motion>',drag)
+canvas.tag_bind(orb,'<Double-Button-1>',lambda e:dashboard.open())
 
 
 def paint():
@@ -258,4 +297,8 @@ paint()
 worker(start)
 if '--calendar' in sys.argv or '--calendar-setup' in sys.argv:
     root.after(350,settings,0)
+if '--voice-setup' in sys.argv:
+    root.after(350,settings,4)
+if '--dashboard' in sys.argv:
+    root.after(400,dashboard.open)
 root.mainloop()
