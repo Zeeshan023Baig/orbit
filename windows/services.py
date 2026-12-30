@@ -135,3 +135,79 @@ def launch(name):
             subprocess.Popen(args)
             return 'Opening Chat GPT.' if name == 'chat' else 'Opening Chrome.'
     return 'Chrome was not found.'
+
+
+GOOGLE_SCOPES = ['https://www.googleapis.com/auth/calendar.events.owned.readonly',
+                 'https://www.googleapis.com/auth/calendar.calendarlist.readonly']
+CAL_API = 'https://www.googleapis.com/calendar/v3/'
+
+
+def connect_google_calendar(expected=None):
+    from google_auth_oauthlib.flow import InstalledAppFlow
+    raw = vault.get_password(SERVICE, 'gmail')
+    if not raw:
+        raise ValueError('Connect Gmail first')
+    client = json.loads(raw)
+    if not expected:
+        with session() as mail:
+            profile = mail.get(MAIL+'profile', timeout=12)
+            profile.raise_for_status()
+            expected = profile.json()['emailAddress']
+    config = dict(client_id=client['client_id'], client_secret=client['client_secret'],
+                  auth_uri='https://accounts.google.com/o/oauth2/auth',
+                  token_uri='https://oauth2.googleapis.com/token',
+                  redirect_uris=['http://localhost'])
+    flow = InstalledAppFlow.from_client_config({'installed': config}, scopes=GOOGLE_SCOPES)
+    creds = flow.run_local_server(host='127.0.0.1', port=0, timeout_seconds=900,
+                                  login_hint=expected, prompt='consent',
+                                  authorization_prompt_message=None,
+                                  success_message='Return to Orbit to check the calendar connection.')
+    if not creds.refresh_token:
+        raise ValueError('Missing refresh token')
+    with session(creds) as google:
+        response = google.get(CAL_API+'users/me/calendarList/primary',
+                              params={'fields':'id'}, timeout=12)
+        response.raise_for_status()
+        if response.json()['id'].casefold() != expected.casefold():
+            raise ValueError('Google account mismatch')
+        google_schedule(google)
+    vault.set_password(SERVICE, 'google_calendar', creds.to_json(strip=['token','id_token']))
+    return 'Google Calendar connected for ' + expected
+
+
+def google_schedule(google, now=None):
+    now = now or datetime.now().astimezone()
+    end = datetime.combine(now.date()+timedelta(days=1), time.min).astimezone()
+    params = dict(timeMin=now.isoformat(), timeMax=end.isoformat(), singleEvents='true',
+                  orderBy='startTime', fields='nextPageToken,items(status,summary,start,attendees(self,responseStatus))')
+    events = []
+    while True:
+        response = google.get(CAL_API+'calendars/primary/events', params=params, timeout=12)
+        response.raise_for_status()
+        data = response.json()
+        for event in data.get('items', []):
+            if event.get('status') == 'cancelled' or any(
+                    a.get('self') and a.get('responseStatus') == 'declined'
+                    for a in event.get('attendees', [])):
+                continue
+            start = event['start'].get('dateTime')
+            label = 'All day'
+            if start:
+                dt = datetime.fromisoformat(start.replace('Z', '+00:00')).astimezone()
+                label = 'In progress' if dt < now else dt.strftime('%I:%M %p')
+            events.append(label + ', ' + (event.get('summary') or 'Busy')[:100])
+        if not data.get('nextPageToken'):
+            break
+        params['pageToken'] = data['nextPageToken']
+    return 'Your schedule. ' + '. '.join(events) if events else 'No remaining Google Calendar events today.'
+
+
+def plan(google_only=False):
+    from google.oauth2.credentials import Credentials
+    raw = vault.get_password(SERVICE, 'google_calendar')
+    if not raw:
+        if not google_only and vault.get_password(SERVICE, 'calendar'):
+            return agenda()
+        return 'Please connect Google Calendar in Orbit settings first.'
+    with session(Credentials.from_authorized_user_info(json.loads(raw), GOOGLE_SCOPES)) as google:
+        return google_schedule(google)

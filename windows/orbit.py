@@ -68,9 +68,9 @@ def dispatch(cmd):
         return 'Review your messages on screen.'
     if cmd=='plan':
         try:
-            return svc.agenda()
+            return svc.plan()
         except Exception:
-            return 'I could not read iCloud Calendar. Check your connection and Orbit settings.'
+            return 'I could not read your calendar. Check your connection and Orbit settings.'
     return 'Try open Chrome, open Chat GPT, clean up mail, or read my day.'
 
 
@@ -90,7 +90,7 @@ def start():
         post(status.set,'Setup error')
 
 
-def settings(tab=0):
+def settings(tab=3):
     global panel
     if panel and panel.winfo_exists():
         panel.lift()
@@ -102,8 +102,8 @@ def settings(tab=0):
     w.attributes('-topmost',True)
     tabs=w.tabs=ttk.Notebook(w)
     tabs.pack(fill='both',expand=True,padx=16,pady=12)
-    cal,mail,help_tab=[ttk.Frame(tabs,padding=16) for _ in range(3)]
-    for frame,name in zip((cal,mail,help_tab),('Apple Calendar','Gmail cleanup','Commands')):
+    cal,mail,help_tab,google=[ttk.Frame(tabs,padding=16) for _ in range(4)]
+    for frame,name in zip((cal,mail,help_tab,google),('Apple Calendar','Gmail cleanup','Commands','Google Calendar')):
         tabs.add(frame,text=name)
     tabs.select(tab)
     info=tk.StringVar(value='Credentials are saved in Windows Credential Manager.')
@@ -126,6 +126,11 @@ def settings(tab=0):
         ttk.Label(parent,text=text,wraplength=690,justify='left').pack(anchor='w',pady=6)
     def button(parent,title,fn):
         ttk.Button(parent,text=title,command=fn).pack(anchor='w',pady=4)
+    label(google,'Read the rest of today on your primary Google calendar. Google takes priority over iCloud when connected.')
+    label(google,'Connect Gmail first, then sign in with the same account. Calendar access is read-only.')
+    button(google,'Connect Google Calendar',lambda:run(svc.connect_google_calendar,info.set,'Check Gmail setup and approve both calendar permissions for the same account.'))
+    button(google,'Check calendar',lambda:run(lambda:svc.plan(google_only=True),info.set,'Check your network or reconnect Google Calendar.'))
+    button(google,'Forget Google Calendar',lambda:forget('google_calendar'))
     label(cal,'Read today’s remaining iCloud events. Calendars hosted by Google or Exchange are separate.')
     button(cal,'Open Apple Account',lambda:webbrowser.open('https://account.apple.com/'))
     label(cal,'Apple Account sign-in ID • Email or phone with country code')
@@ -250,5 +255,5 @@ pump()
 paint()
 worker(start)
 if '--calendar' in sys.argv or '--calendar-setup' in sys.argv:
-    root.after(350,settings)
+    root.after(350,settings,0)
 root.mainloop()
