@@ -2,6 +2,7 @@ import io, json, re, time, wave, winsound
 import vosk
 import sounddevice as sd
 from services import ROOT
+from brain import Conversation, route
 from piper_tts import PiperVoice
 
 COMMANDS = {
@@ -57,13 +58,14 @@ def event_time(words, now):
     return start.astimezone()
 
 
-def event_dialog(ask, save, muted):
+def event_dialog(ask, save, muted, details=None):
     from datetime import datetime, timedelta, timezone
-    title = ask('What should I call the event?')
+    details = dict(details or {})
+    title = details.get('title') or ask('What should I call the event?')
     if not title or title in ('cancel','stop','never mind') or len(title)>140:
         return 'Cancelled.'
     for _ in range(2):
-        when = ask('When? Say tomorrow at five thirty P M, or a weekday and time.')
+        when = details.pop('when', '') or ask('When? Say tomorrow at five thirty P M, or a weekday and time.')
         if not when or when in ('cancel','stop','never mind'):
             return 'Cancelled.'
         try:
@@ -75,7 +77,7 @@ def event_dialog(ask, save, muted):
         return 'I could not confirm a future date and time. Cancelled.'
     durations = {'fifteen minutes':15, 'half an hour':30, 'thirty minutes':30,
                  'forty five minutes':45, 'an hour':60, 'one hour':60, 'two hours':120}
-    minutes = durations.get(ask('How long? Say thirty minutes, one hour, or two hours.'))
+    minutes = durations.get(details.get('length')) or durations.get(ask('How long? Say thirty minutes, one hour, or two hours.'))
     if not minutes:
         return 'Duration unclear. Cancelled.'
     end = (start.astimezone(timezone.utc)+timedelta(minutes=minutes)).astimezone()
@@ -93,12 +95,15 @@ def event_dialog(ask, save, muted):
 
 class Voice:
     def __init__(self):
+        self.chat = Conversation()
         vosk.SetLogLevel(-1)
         self.model = vosk.Model(str(ROOT/'vosk-model-small-en-us-0.15'))
         self.voice = PiperVoice.load(str(ROOT/'alan.onnx'))
 
     def recognizer(self):
-        return vosk.KaldiRecognizer(self.model,16000,GRAMMAR)
+        rec = vosk.KaldiRecognizer(self.model,16000,GRAMMAR)
+        rec.SetWords(True)
+        return rec
 
     def render(self, text):
         data = io.BytesIO()
@@ -114,7 +119,7 @@ class Voice:
             if not muted.is_set():
                 winsound.PlaySound(audio, winsound.SND_MEMORY)
 
-    def create_event(self, muted, status):
+    def create_event(self, muted, status, details=None):
         import services
         if not services.can_create_event():
             return 'Reconnect Google Calendar in Orbit settings to add events.'
@@ -140,30 +145,88 @@ class Voice:
                             status('Working')
                             return words
             return ''
-        return event_dialog(ask, services.create_event, muted)
+        return event_dialog(ask, services.create_event, muted, details)
+
+    def transcribe(self, audio, result=None, elapsed=0):
+        result = result or {}
+        hint = result.get('text', '')
+        tokens = result.get('result', [])
+        wake = next((w for w in WAKE if hint.startswith(w+' ')), '')
+        if wake and tokens:
+            stop = tokens[len(wake.split())-1]['end']
+            offset = int((stop-.04)*16000)*2 - (elapsed-len(audio))
+            if 0 < offset < len(audio):
+                audio = audio[offset:]
+
+        rec = vosk.KaldiRecognizer(self.model, 16000)
+        rec.AcceptWaveform(bytes(audio))
+        words = json.loads(rec.FinalResult()).get('text', '')
+        if 'open chrome' in hint:
+            words = re.sub(r'\bopen (?:crime|crow|crone)\b', 'open chrome', words)
+        if 'chat gee pee tea' in hint or 'chat g p t' in hint:
+            words = re.sub(r'\b(?:chat|check) (?:g ?)+p ?t\b', 'chat g p t', words)
+        if 'schedule' in hint or re.search(r'\b(tomorrow|today|tonight)\b', words):
+            words = re.sub(r'^(?:shed you|shared you|shed your|schedule) (?:the |a )?', 'schedule ', words)
+        return re.sub(r'^(?:hey |hi |a |the |hay )?(?:orbit|or bit|orb it|orbits|or but) *', '', words).strip()
+
+    def respond(self, words, muted, status, dispatch):
+        import services
+        cmd, data = route(words)
+        if cmd == 'talk':
+            status('Thinking')
+            return self.chat.answer(data)
+        if cmd == 'event':
+            return self.create_event(muted, status, data)
+        if cmd == 'plan':
+            try:
+                return services.plan(day=data)
+            except Exception:
+                return 'I could not read Google Calendar. Check your connection.'
+        if cmd == 'cancel':
+            return 'Okay.'
+        if cmd == 'unsupported':
+            return 'I can add events and read your schedule. Please edit existing events in Calendar.'
+        if cmd == 'range':
+            return 'Try today, tomorrow, a weekday, or this weekend.'
+        return dispatch(cmd)
 
     def listen(self, muted, status, dispatch):
         while True:
             if muted.is_set():
+                self.chat.history.clear()
                 time.sleep(.15)
                 continue
             cmd = None
+            spoken = None
+            buffer = bytearray()
+            elapsed = 0
             try:
                 rec = self.recognizer()
                 until = 0
                 with sd.RawInputStream(channels=1, samplerate=16000, dtype='int16',blocksize=1600) as stream:
                     status('Ready')
                     while not muted.is_set():
-                        audio, _ = stream.read(1600)
+                        audio, overflow = stream.read(1600)
+                        if overflow:
+                            break
+                        elapsed += len(audio)
+                        buffer.extend(bytes(audio))
+                        del buffer[:-16000*2*15]
                         if until and time.monotonic()>until:
-                            until=0
-                            status('Ready')
+                            break
                         if not rec.AcceptWaveform(bytes(audio)):
                             continue
-                        words=json.loads(rec.Result()).get('text','')
-                        cmd=parse(words, time.monotonic()<until)
+                        result = json.loads(rec.Result())
+                        words = result.get('text','')
+                        cmd=parse(words, bool(until))
+                        if cmd == 'retry' or (until and not cmd and words):
+                            spoken = bytes(buffer)
+                            cmd = 'natural'
+                            break
+                        buffer.clear()
                         if cmd=='wake':
-                            until=time.monotonic()+6
+                            cmd = None
+                            until=time.monotonic()+12
                             status('Listening')
                         elif cmd:
                             break
@@ -174,7 +237,11 @@ class Voice:
             if cmd and not muted.is_set():
                 status('Working')
                 try:
-                    reply=self.create_event(muted,status) if cmd=='event' else dispatch(cmd)
+                    if cmd == 'natural':
+                        words = self.transcribe(spoken, result, elapsed)
+                        reply = self.respond(words,muted,status,dispatch) if words and not muted.is_set() else 'Could you repeat that?'
+                    else:
+                        reply=self.create_event(muted,status) if cmd=='event' else dispatch(cmd)
                     if reply and not muted.is_set():
                         status('Speaking')
                         self.speak(reply,muted)

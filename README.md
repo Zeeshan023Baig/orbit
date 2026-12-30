@@ -10,14 +10,26 @@ Drag the purple orb to move it. Click MIC to close the microphone or enable it a
 
 ## Voice
 
-Say “Hey Orbit” followed by one command, or wait for Listening and speak within six seconds.
+Say “Hey Orbit” followed by one command, or wait for Listening and speak within twelve seconds.
 
-- “What's my plan?” or “Read my day” reads remaining iCloud events, including all-day events.
+- “What's my plan?” or “Read my day” reads the rest of today on Google Calendar, with iCloud as a fallback if Google is disconnected.
 - “Open Chrome” launches Google Chrome. “Open Chat GPT” opens chatgpt.com in Chrome. Both use the Default Chrome profile unless %LOCALAPPDATA%\OrbitAssistant\chrome-profile.txt specifies a directory such as Profile 2.
 - “Open Gmail” opens the web inbox. “Clean up mail” or “Delete emails” opens a review window only.
 - “Mute microphone” closes the listener. Click MIC to resume.
 
-The listener matches a fixed set of phrases and never executes arbitrary dictated commands. It uses [Vosk](https://alphacephei.com/vosk/models) and [Piper Alan](https://huggingface.co/rhasspy/piper-voices/tree/main/en/en_GB/alan/medium). Audio and transcripts are processed locally without saving recordings. A wake phrase does not authenticate the speaker. Mute before private conversations or when others could hear your schedule.
+The listener checks familiar commands first, then transcribes longer requests offline. Only supported actions can run. Model replies are spoken and never executed. It uses [Vosk](https://alphacephei.com/vosk/models) and [Piper Alan](https://huggingface.co/rhasspy/piper-voices/tree/main/en/en_GB/alan/medium). Audio and transcripts are processed locally without saving recordings. A wake phrase does not authenticate the speaker. Mute before private conversations or when others could hear your schedule.
+
+## Optional local conversation
+
+Run .\windows\install.ps1 -LocalChat for a new installation or add -UseExisting to update an installed copy. The optional download includes portable Ollama and Qwen2.5 1.5B (about 2.8 GB combined before extraction). This configuration targets Windows with an NVIDIA GPU and nvidia-smi. It uses 127.0.0.1 port 11439. No paid model API is used.
+
+Say "Hey Orbit, explain a solar eclipse" and then "Hey Orbit, how long does it last?" Orbit uses the last two chat exchanges for up to two minutes between questions. Mute clears conversation context. The model has no live news or web feed and can be wrong. Local requests use a 1,024-token context, two CPU threads and a 20-second model idle timeout. Low memory or GPU load can pause chat. The local server can stay idle after the model unloads. The model is cached under your user Ollama models directory.
+
+## Google Calendar
+
+Enable Google Calendar API on the Gmail desktop OAuth project. Connect Gmail first, then Google Calendar in Connections with the same account. Google grants access to list calendars and manage events on owned calendars. Orbit reads the primary schedule and only adds events after a spoken "confirm event". Say "cancel" to stop. If you set this calendar as the default on your phone, new events can sync across devices.
+
+Try "Hey Orbit, what am I doing this weekend?" or "Hey Orbit, schedule a gym session tomorrow at six PM for an hour." Use today, tomorrow, day after tomorrow or a weekday. Orbit prompts for missing details. Supported durations are 15, 30, 45, 60 and 120 minutes. Review the spoken details before confirming. If recognition is difficult, pause after the wake phrase and use "add an event" for guided entry.
 
 ## Apple Calendar
 

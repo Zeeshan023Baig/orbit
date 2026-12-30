@@ -201,6 +201,8 @@ def settings(tab=3):
             show(('',[]))
             run(lambda:svc.trash(account,[x[0] for x in chosen]),info.set,'Could not verify all moves. Check Gmail before retrying.')
     button(mail,'Move selected to Trash…',remove)
+    label(help_tab,'Local Qwen chat: try Hey Orbit, explain a solar eclipse. Start each follow-up with Hey Orbit. Chat pauses when memory is low or the GPU is busy.')
+    label(help_tab,'Try What am I doing this weekend? Or Schedule a gym session tomorrow at six PM for an hour.')
     label(help_tab,'Say “Hey Orbit” followed by a command in the same sentence, or pause until Listening appears.')
     label(help_tab,'Open Chrome    •    Open Chat GPT    •    Open Gmail\nWhat’s my plan?    •    Read my day    •    Clean up mail    •    Mute microphone')
     label(help_tab,'Drag the orb to move it. Click MIC to mute or resume. Right-click for settings or exit. The mic closes while muted. No recordings or transcripts are saved.')

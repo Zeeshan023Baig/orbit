@@ -1,4 +1,4 @@
-param([switch]$UseExisting)
+param([switch]$UseExisting, [switch]$LocalChat)
 $ErrorActionPreference = 'Stop'
 $dest = Join-Path $env:LOCALAPPDATA 'OrbitAssistant'
 New-Item -ItemType Directory -Force -Path $dest | Out-Null
@@ -21,8 +21,25 @@ if (!$UseExisting) {
     Get-OrbitAsset "$voice.onnx" 'alan.onnx' '149984FF0AEDB53D9D5A0051F5CE5D0532BCA5237D7A8F16EC624D4D98904DD1'
     Get-OrbitAsset "$voice.onnx.json" 'alan.onnx.json' '7031E69A78C5341023DE991664157704ABC5C2E1E8068CDF0E91C7338FCFE685'
 }
-foreach ($name in 'orbit.py','services.py','speech.py') {
+foreach ($name in 'orbit.py','services.py','speech.py','brain.py') {
     Copy-Item -LiteralPath (Join-Path $PSScriptRoot $name) -Destination $dest
+}
+if ($LocalChat) {
+    $zip = 'ollama-windows-amd64.zip'
+    $folder = Join-Path $dest 'ollama'
+    $exe = Join-Path $folder 'ollama.exe'
+    if (!(Test-Path $exe)) {
+        Get-OrbitAsset "https://github.com/ollama/ollama/releases/download/v0.40.26/$zip" $zip '29af00634c3e9122d0c48bc4973b96b5a1fd62ce359b0a25043c36c522bfc891'
+        New-Item -ItemType Directory -Force $folder | Out-Null
+        tar.exe -xf (Join-Path $dest $zip) -C $folder
+        if ($LASTEXITCODE) {throw 'Ollama extraction failed'}
+        Remove-Item -LiteralPath (Join-Path $dest $zip)
+    }
+    Push-Location $dest
+    try {
+        & $python -c "import brain,requests,subprocess,os; s=requests.Session(); s.trust_env=False; brain.ensure_server(s); subprocess.run([str(brain.ROOT/'ollama'/'ollama.exe'),'pull',brain.MODEL],env=dict(os.environ,OLLAMA_HOST=brain.HOST),check=True)"
+        if ($LASTEXITCODE) {throw 'Qwen setup failed'}
+    } finally {Pop-Location}
 }
 $launcher=Join-Path $dest 'venv\Scripts\pythonw.exe'
 $ws=New-Object -ComObject WScript.Shell

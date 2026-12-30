@@ -175,9 +175,21 @@ def connect_google_calendar(expected=None):
     return 'Google Calendar connected for ' + expected
 
 
-def google_schedule(google, now=None):
+def google_schedule(google, now=None, day='today'):
     now = now or datetime.now().astimezone()
-    end = datetime.combine(now.date()+timedelta(days=1), time.min).astimezone()
+    names = 'monday tuesday wednesday thursday friday saturday sunday'.split()
+    if day in names:
+        offset = (names.index(day)-now.weekday()) % 7
+    elif day == 'weekend':
+        offset = max(0,5-now.weekday())
+    else:
+        offset = {'today':0, 'tonight':0, 'tomorrow':1, 'day after tomorrow':2}[day]
+    if offset:
+        now = datetime.combine(now.date()+timedelta(days=offset), time.min).astimezone()
+    if day == 'tonight' and now.hour < 18:
+        now = now.replace(hour=18,minute=0,second=0,microsecond=0)
+    span = 2 if day == 'weekend' and now.weekday()==5 else 1
+    end = datetime.combine(now.date()+timedelta(days=span), time.min).astimezone()
     params = dict(timeMin=now.isoformat(), timeMax=end.isoformat(), singleEvents='true',
                   orderBy='startTime', fields='nextPageToken,items(status,summary,start,attendees(self,responseStatus))')
     events = []
@@ -195,22 +207,27 @@ def google_schedule(google, now=None):
             if start:
                 dt = datetime.fromisoformat(start.replace('Z', '+00:00')).astimezone()
                 label = 'In progress' if dt < now else dt.strftime('%I:%M %p')
+            if day == 'weekend':
+                event_date = dt.date() if start else date.fromisoformat(event['start']['date'])
+                label = max(event_date, now.date()).strftime('%A ') + label
             events.append(label + ', ' + (event.get('summary') or 'Busy')[:100])
         if not data.get('nextPageToken'):
             break
         params['pageToken'] = data['nextPageToken']
+    if day != 'today' and not events:
+        return 'No events for ' + ('this weekend' if day == 'weekend' else day) + '.'
     return 'Your schedule. ' + '. '.join(events) if events else 'No remaining Google Calendar events today.'
 
 
-def plan(google_only=False):
+def plan(google_only=False, day='today'):
     from google.oauth2.credentials import Credentials
     raw = vault.get_password(SERVICE, 'google_calendar')
     if not raw:
-        if not google_only and vault.get_password(SERVICE, 'calendar'):
+        if day == 'today' and not google_only and vault.get_password(SERVICE, 'calendar'):
             return agenda()
         return 'Please connect Google Calendar in Orbit settings first.'
     with session(Credentials.from_authorized_user_info(json.loads(raw))) as google:
-        return google_schedule(google)
+        return google_schedule(google, day=day)
 
 
 def can_create_event():
