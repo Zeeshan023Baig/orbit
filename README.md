@@ -34,6 +34,16 @@ Double-click the floating orb, right-click and choose Dashboard, or say "Hey Orb
 
 ## iPhone companion
 
+### Orbit Pocket with Vercel
+
+On a paired Windows installation choose iPhone, scan the private QR code in Safari once and use Share > Add to Home Screen. Keep the link private. Its fragment contains both read access and the decryption key. Use a normal browser window so the app can remember the device. Clearing site data, switching devices or forgetting the device may require pairing again. Forgetting a device clears its browser storage, but a saved private link can still reconnect. Remove any saved private bookmarks or Home Screen links too.
+
+The hosted app reads news independently. Orbit checks Google Calendar and local tasks every five minutes while Windows is running. It uploads an encrypted 30-day calendar and task snapshot on change, on request and about every four hours. The phone calculates Today, Tomorrow and Weekend using its clock. Pausing sync preserves the existing copy. Use Sync now before shutdown to pick up last-minute changes. Unsent changes wait until Orbit runs again. The permanent project alias remains available while the deployment and free service limits allow.
+
+The mobile directory is a standalone Vercel project. Production uses a private Blob store and separate ORBIT_READ_HASH and ORBIT_WRITE_HASH environment variables containing SHA-256 digests of distinct 64-character lowercase hexadecimal access tokens. The paired laptop uses Windows Credential Manager under OrbitAssistant, slot pocket_v1, with read, write and key fields generated independently from 32 random bytes each and encoded as lowercase hex. The key is for AES-GCM and stays off the server. Never commit pairing material or put it in server configuration. See [Blob usage limits](https://vercel.com/docs/vercel-blob/usage-and-pricing).
+
+### Temporary mode for unpaired installations
+
 Choose iPhone in the dashboard or right-click the orb and choose iPhone dashboard. Start sharing creates a temporary localhost.run HTTPS tunnel through Windows OpenSSH to a loopback-only server. Orbit checks the public page, a rejected anonymous request and an authenticated response before displaying the QR code. Scan it with Camera, open in Safari and use Share > Add to Home Screen. The read-only view shows the laptop's agenda, tasks, theme and headlines. It does not give access to the microphone, mail, files or commands.
 
 Keep the QR code and address private. The link includes a temporary access credential, saved locally by the phone browser. The relay handles HTTPS traffic. Anyone with the complete link can read the shared data until you stop sharing or exit Orbit. Closing the QR panel keeps sharing active. The laptop must stay awake and connected. Reopen the iPhone panel to stop sharing. Each new sharing session or free domain rotation needs a fresh scan. The SSH host key is pinned in windows/relay_hosts. Tasks refresh in under a minute under normal conditions, with calendar and news refreshed about every four minutes.

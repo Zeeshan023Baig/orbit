@@ -9,3 +9,4 @@ requests==2.34.2
 ddgs==9.16.3
 qrcode==8.2
 lxml>=5,<7
+cryptography>=43

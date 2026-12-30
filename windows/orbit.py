@@ -245,7 +245,8 @@ def settings(tab=3):
 
 
 dashboard=Dashboard(root,post,worker,status,muted,toggle,settings,dispatch)
-mobile=PhonePanel(root)
+import pocket
+mobile=pocket.Pocket(root) if pocket.credentials() else PhonePanel(root)
 dashboard.mobile=mobile
 
 

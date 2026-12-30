@@ -21,7 +21,7 @@ if (!$UseExisting) {
     Get-OrbitAsset "$voice.onnx" 'alan.onnx' '149984FF0AEDB53D9D5A0051F5CE5D0532BCA5237D7A8F16EC624D4D98904DD1'
     Get-OrbitAsset "$voice.onnx.json" 'alan.onnx.json' '7031E69A78C5341023DE991664157704ABC5C2E1E8068CDF0E91C7338FCFE685'
 }
-foreach ($name in 'orbit.py','services.py','speech.py','brain.py','online.py','dashboard.py','eleven_voice.py','research.py','phone.py','phone.html','relay_hosts') {
+foreach ($name in 'orbit.py','services.py','speech.py','brain.py','online.py','dashboard.py','eleven_voice.py','research.py','phone.py','phone.html','relay_hosts','pocket.py') {
     Copy-Item -LiteralPath (Join-Path $PSScriptRoot $name) -Destination $dest
 }
 if ($LocalChat) {
