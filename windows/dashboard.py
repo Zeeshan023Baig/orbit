@@ -1,5 +1,7 @@
 """Orbit's on-demand Windows dashboard."""
 import math
+import time
+import threading
 import json
 import tkinter as tk
 from tkinter import simpledialog, messagebox
@@ -18,6 +20,10 @@ THEMES = {
     'Ember': ('#181010','#251918','#47312c','#ffb586','#ef6249','#ffda91','#fff7ee','#c6aba5'),
 }
 FILE = services.ROOT/'dashboard.json'
+
+
+_GRID = [(math.cos(a),math.sin(a),math.cos(3*a),math.sin(3*a),math.cos(5*a),math.sin(5*a))
+         for a in (math.tau*i/80 for i in range(81))]
 
 
 class Dashboard:
@@ -78,7 +84,11 @@ class Dashboard:
         self.entry = tk.Entry(w,textvariable=self.query,bd=0,relief='flat')
         self.entry.bind('<Return>',lambda e:self.ask())
         w.update_idletasks()
+        self.phase=self.energy=0
+        self.gaze=(0,0)
+        self.last_frame=time.monotonic()
         self.draw()
+        self.animate()
         self.tick()
         self.refresh()
         w.lift()
@@ -89,6 +99,71 @@ class Dashboard:
             self.win.destroy()
             self.win = None
             self.root.attributes('-topmost',True)
+
+    def animate(self):
+        if not self.win:
+            return
+        now=time.monotonic()
+        elapsed=min(.1,now-self.last_frame)
+        self.last_frame=now
+        delay=300
+        if self.win.winfo_viewable():
+            self.paint_core(elapsed)
+            delay=160 if self.muted.is_set() and not self.busy else (33 if self.energy>.2 else 50)
+        self.win.after(delay,self.animate)
+
+    def paint_core(self,dt):
+        c=self.c
+        x,y,k,tracks,satellites,mesh,eye,bars=self.core
+        state='Thinking' if self.busy else 'Muted' if self.muted.is_set() else self.status.get()
+        working=state in ('Thinking','Working','Looking up')
+        speaking=state=='Speaking'
+        listening=state=='Listening'
+        quiet=state=='Muted'
+        target=1 if speaking else .83 if working else .55 if listening else 0
+        self.energy+=(target-self.energy)*(1-math.exp(-dt*7))
+        e=self.energy
+        self.phase+=dt*(.18 if quiet else .85+1.8*e)
+        t=self.phase
+        pulse=math.sin(t*2.2)
+        for arc,speed,offset in tracks:
+            c.itemconfigure(arc,start=(offset+speed*t*42)%360)
+        for obj,r,speed in zip(satellites,(155,175),(1,-.62)):
+            a=-math.radians(r+63+speed*t*42)
+            u,v=x+k*r*math.cos(a),y+k*r*math.sin(a)
+            c.coords(obj,u-3*k,v-3*k,u+3*k,v+3*k)
+
+        # Interlaced ribbons share a polar grid and reuse their canvas objects.
+        for i,obj in enumerate(mesh):
+            layer=i//12
+            f=i%12/11
+            a=(1 if layer else -1)*t+f*2.8
+            b=2*t+f*3.1+layer*math.pi
+            base=88+26*f+4*pulse+5*e
+            m,n=(15+4*e)*math.cos(a),(15+4*e)*math.sin(a)
+            q,w=8*math.cos(b),8*math.sin(b)
+            pts=[]
+            for u,v,h,j,l,z in _GRID:
+                r=k*(base+m*h+n*j+q*l+w*z)
+                pts.extend((x+r*u,y+r*v))
+            c.coords(obj,*pts)
+
+        dx,dy=self.gaze
+        px,py=c.winfo_pointerxy()
+        aim=0 if quiet or working or speaking or listening else 10*k
+        ease=1-math.exp(-dt*6)
+        dx+=(aim*math.tanh((px-c.winfo_rootx()-x)/(300*k))-dx)*ease
+        dy+=(aim*math.tanh((py-c.winfo_rooty()-y)/(300*k))-dy)*ease
+        self.gaze=dx,dy
+        for i,obj in enumerate(eye):
+            r=k*((42-i*2.4) if i<14 else (10,7,3)[i-14])*(.72 if quiet else 1+.055*pulse+.12*e)
+            u,v=x+dx*i/16,y+dy*i/16
+            c.coords(obj,u-r,v-r,u+r,v+r)
+        for i,obj in enumerate(bars):
+            u=x+(i-6)*5*k
+            h=k*(3+21*(.5+.5*math.sin(6*t+i*.9))*math.sin((i+1)*math.pi/14))
+            c.coords(obj,u,y-h,u,y+h)
+            c.itemconfigure(obj,state='normal' if speaking else 'hidden')
 
     def tick(self):
         if not self.win:
@@ -198,7 +273,7 @@ class Dashboard:
                 elif cmd in ('chat','chrome','gmail','mail','mute'):
                     answer = self.dispatch(cmd) or 'Microphone muted.'
                 elif cmd=='event':
-                    answer = 'Say Hey Orbit, add an event. I will ask for voice confirmation before saving.'
+                    answer = self.typed_event(data)
                 else:
                     answer = 'Try a news topic, a weather request or a question about your schedule.'
             except Exception:
@@ -206,12 +281,42 @@ class Dashboard:
             self.post(self.answered,prompt,answer,links)
         self.worker(job)
 
+    def typed_event(self,data):
+        from speech import event_dialog
+        if not services.can_create_event():
+            return 'Reconnect Google Calendar in Orbit settings to add events.'
+        window = self.win
+        def ask(question):
+            done = threading.Event()
+            result = ['']
+            def show():
+                try:
+                    if not window or self.win is not window:
+                        return
+                    suffix = ' Say confirm event, or cancel.'
+                    if question.endswith(suffix):
+                        if messagebox.askyesno('Add to Google Calendar?',
+                                question.removesuffix(suffix),parent=window,default='no'):
+                            result[0] = 'confirm event'
+                    else:
+                        result[0] = (simpledialog.askstring('New meeting',
+                            question.replace('Say ', 'Enter '),parent=window) or '').strip()
+                finally:
+                    done.set()
+            self.post(show)
+            done.wait()
+            return result[0]
+        # A typed request uses the explicit confirmation dialog even with the mic off.
+        return event_dialog(ask,services.create_event,threading.Event(),data)
+
     def answered(self,prompt,answer,links):
         self.sources = links
         self.busy = False
         self.reply = answer
         self.history = (self.history+[(prompt,answer)])[-6:]
         self.draw()
+        if self.win and answer == 'Added to your Google calendar.':
+            self.schedule(self.day)
 
     def details(self,title,text):
         w = tk.Toplevel(self.win)
@@ -324,18 +429,29 @@ class Dashboard:
         for _ in range(100):
             a,b=rng.uniform(433,1007),rng.uniform(140,490)
             dot(a,b,rng.uniform(.5,1.4),mix(bg,accent,rng.uniform(.15,.85)))
-        for j in range(38):
-            angle=j*math.pi/38
-            pts=[]
-            for i in range(121):
-                t=i*math.pi/60
-                r=125+10*math.sin(3*t+angle*3)
-                u,v=r*math.cos(t),r*math.sin(t)*(.38+.2*math.sin(3*angle))
-                pts.extend([x(cx+u*math.cos(angle)-v*math.sin(angle)),y(cy+u*math.sin(angle)+v*math.cos(angle))])
-            c.create_line(*pts,fill=mix(deep,glow if j<15 else accent,.25+.72*math.sin(angle)**2),width=max(1,k))
-        for r,a in ((155,3.9),(178,.5)):
-            dot(cx,cy,r,'',mix(bg,deep,.25))
-            dot(cx+math.cos(a)*r,cy+math.sin(a)*r,4,glow)
+        def polar(r,a):
+            return x(cx+r*math.cos(a)),y(cy+r*math.sin(a))
+        for i in range(96):
+            a=math.tau*i/96
+            major=i%8==0
+            c.create_line(*polar(183 if major else 187,a),*polar(191,a),
+                          fill=mix(bg,accent,.76 if major else .32),width=2 if major else 1)
+        tracks=[]
+        for r,speed,colour in [(155,1,accent),(175,-.62,glow),(53,-1.4,deep)]:
+            dot(cx,cy,r,'',mix(bg,deep,.28))
+            for i,extent in enumerate((63,18,34)):
+                arc=c.create_arc(x(cx-r),y(cy-r),x(cx+r),y(cy+r),style=tk.ARC,
+                                 extent=extent,outline=colour if not i else mix(bg,colour,.5),
+                                 width=max(1,k*(2.5 if not i else 1.5)))
+                tracks.append((arc,speed,120*i+r))
+        satellites=[dot(cx,cy,3.5,glow) for _ in range(2)]
+        mesh=[c.create_line(0,0,1,1,width=max(1,k),fill=mix(deep,glow if i<12 else accent,
+              .18+.8*math.sin(math.pi*(i%12)/12)**2)) for i in range(24)]
+        eye=[dot(cx,cy,1,mix(bg,deep,.28+.72*(i/13)**2)) for i in range(14)]
+        eye.extend([dot(cx,cy,1,accent),dot(cx,cy,1,glow),dot(cx,cy,1,ink)])
+        bars=[c.create_line(0,0,1,1,fill=glow,width=max(1,2*k),capstyle=tk.ROUND) for _ in range(13)]
+        self.core=(x(cx),y(cy),k,tracks,satellites,mesh,eye,bars)
+        self.paint_core(0)
         text(720,533,'Good '+('morning' if now.hour<12 else 'afternoon' if now.hour<18 else 'evening')+'.',33,ink,True,'center')
         if self.reply:
             for i,row in enumerate(textwrap.wrap(self.reply,57,max_lines=3,placeholder='...')):

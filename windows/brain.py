@@ -62,6 +62,8 @@ def route(text):
 
 
 def event_parts(text):
+    text = re.sub(r'\bat ([^,]+?) (?:for )?(today|tomorrow|tonight)(?= for |$)',
+                  r'\2 at \1', text) if not re.search(DATE,text.partition(' at ')[0]) else text
     match = re.search(DATE, text)
     if not match:
         return {}
@@ -70,10 +72,6 @@ def event_parts(text):
         title = ''
     title = re.sub(r'^(?:event |meeting )?(?:called|named) ', '', title)
     when, _, length = text[match.start():].removesuffix(' please').partition(' for ')
-    period = re.search(r'\b(morning|afternoon|evening|tonight)\b', when)
-    if period and not re.search(r'[ap] ?m$', when):
-        when = when.replace('tonight','today').replace(' '+period[1], '')
-        when += ' am' if period[1]=='morning' else ' pm'
     when = re.sub(r'\bat fix ([ap]m)$', r'at six \1', when)
     return dict(title=title, when=when, length=length)
 

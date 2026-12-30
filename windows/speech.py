@@ -2,7 +2,7 @@ import io, json, re, time, wave, winsound
 import vosk
 import sounddevice as sd
 from services import ROOT
-from brain import Conversation, route
+from brain import Conversation, route, DATE
 from piper_tts import PiperVoice
 
 _HOURS = 'one two three four five six seven eight nine ten eleven twelve'.split()
@@ -78,9 +78,30 @@ NUM = 'zero one two three four five six seven eight nine ten eleven twelve thirt
 NUM += [t + (' '+u if u != 'zero' else '') for t in ['twenty','thirty','forty','fifty'] for u in NUM[:10]]
 
 
-def event_time(words, now):
+def event_time(words, now, default_day=''):
     from datetime import datetime, timedelta
-    words = re.sub(r'([ap]) m$', r'\1m', words.lower().replace('.', '').strip())
+    words = words.lower().replace('.', '').replace(',', ' ').strip()
+    words = re.sub(r'^(?:for |on )', '', words)
+    if default_day and not re.match(DATE, words):
+        words = default_day+' '+words
+    words = re.sub(r"^tonight\b", "today evening", words)
+    words = re.sub(r"\bo['’ ]?clock\b", '', words)
+    period_hint = re.search(r'\b(?:in the |this |at )?(morning|afternoon|evening|night)\b',words)
+    if period_hint:
+        words = words[:period_hint.start()]+' '+words[period_hint.end():]
+    words = re.sub(r'([ap]) m$', r'\1m',' '.join(words.split()))
+    if period_hint:
+        suffix = 'am' if period_hint[1]=='morning' else 'pm'
+        explicit = re.search(r'([ap]m)$', words)
+        if explicit and explicit[1]!=suffix:
+            raise ValueError()
+        if not explicit:
+            words += ' '+suffix
+    words = re.sub(r'\bnoon$', '12 pm', words)
+    clock24 = re.search(r'\b([01]\d|2[0-3]):([0-5]\d)$',words)
+    if clock24:
+        hour24 = int(clock24[1])
+        words = words[:clock24.start()]+f"{hour24%12 or 12}:{clock24[2]} "+('am' if hour24<12 else 'pm')
     match = re.fullmatch(r'(today|tomorrow|day after tomorrow|'+'|'.join(DAYS)+r') (?:at )?(.+?) ?(am|pm)', words)
     if not match:
         raise ValueError()
@@ -108,19 +129,30 @@ def event_dialog(ask, save, muted, details=None):
     title = details.get('title') or ask('What should I call the event?')
     if not title or title in ('cancel','stop','never mind') or len(title)>140:
         return 'No problem. Nothing was saved.'
-    for _ in range(2):
-        when = details.pop('when', '') or ask('When? Say tomorrow at five thirty P M, or a weekday and time.')
+    when = details.get('when','')
+    day = re.match(DATE,when)
+    default_day = day[0] if day else ''
+    for _ in range(3):
+        if not when or when == default_day:
+            when = ask(f'What future time {default_day}? Include A M or P M.' if default_day else
+                       'When? Say today at five thirty P M, or a weekday and time.')
         if not when or when in ('cancel','stop','never mind'):
             return 'No problem. Nothing was saved.'
         try:
-            start = event_time(when, datetime.now())
+            day = re.match(DATE,when)
+            if day:
+                default_day = day[0]
+            start = event_time(when, datetime.now(), default_day)
             break
         except ValueError:
+            when = ''
             continue
     else:
         return 'I could not confirm a future date and time. Cancelled.'
     durations = {'fifteen minutes':15, 'half an hour':30, 'thirty minutes':30,
                  'forty five minutes':45, 'an hour':60, 'one hour':60, 'two hours':120}
+    durations.update({'15 minutes':15,'30 minutes':30,'45 minutes':45,'60 minutes':60,
+                      '1 hour':60,'2 hours':120,'an hour':60})
     minutes = durations.get(details.get('length')) or durations.get(ask('How long? Say thirty minutes, one hour, or two hours.'))
     if not minutes:
         return 'Sorry, I missed the duration. I have left your calendar unchanged.'
