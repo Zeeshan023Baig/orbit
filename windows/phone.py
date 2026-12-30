@@ -1,5 +1,6 @@
 """Read-only iPhone view. No credentials or tunnel addresses are persisted."""
 import json
+import os
 import re
 import secrets
 import subprocess
@@ -56,7 +57,7 @@ class Companion:
         self.stop_event = threading.Event()
         self.url = ''
         self.process = None
-        self.status = 'Connecting to Cloudflare...'
+        self.status = 'Connecting to localhost.run...'
         self.verified = False
 
     def start(self):
@@ -65,45 +66,54 @@ class Companion:
 
     def run(self):
         try:
-            self.process = subprocess.Popen([str(services.ROOT/'cloudflared.exe'),'tunnel',
-                '--no-autoupdate','--protocol','http2','--url',f'http://127.0.0.1:{self.server.server_port}'],
+            ssh = Path(os.environ['SystemRoot'])/'System32'/'OpenSSH'/'ssh.exe'
+            self.process = subprocess.Popen([str(ssh),'-F','none','-T','-o','BatchMode=yes',
+                '-o','UserKnownHostsFile=relay_hosts','-o','StrictHostKeyChecking=yes',
+                '-o','HostKeyAlgorithms=ssh-ed25519','-o','IdentityAgent=none',
+                '-o','PubkeyAuthentication=no','-o','ServerAliveInterval=30',
+                '-o','ServerAliveCountMax=3','-o','ConnectTimeout=12','-o','ExitOnForwardFailure=yes',
+                '-R',f'80:127.0.0.1:{self.server.server_port}','nokey@localhost.run'],
+                cwd=Path(__file__).parent,stdin=subprocess.DEVNULL,
                 stdout=subprocess.PIPE,stderr=subprocess.STDOUT,text=True,errors='replace',
                 creationflags=subprocess.CREATE_NO_WINDOW)
             if self.stop_event.is_set():
                 self.process.terminate()
                 return
             for line in self.process.stdout:
-                match = re.search(r'https://[a-z0-9-]+\.trycloudflare\.com\b',line)
-                if match and not self.url:
+                match = re.search(r'https://[a-z0-9-]+\.(?:app\.)?lhr\.life(?=[/\s\x1b]|$)',line)
+                if match and ('tunneled with tls' in line or 'rotated' in line) and match[0] != self.url:
+                    self.verified = False
+                    self.token = secrets.token_urlsafe(32)
                     self.url = match[0]
                     self.status = 'Checking the private link...'
-                    threading.Thread(target=self.verify,daemon=True).start()
+                    threading.Thread(target=self.verify,args=(self.url,self.token),daemon=True).start()
             if not self.stop_event.is_set():
                 self.status = 'Tunnel closed. Stop and start sharing again.'
         except OSError:
-            self.status = 'Cloudflared unavailable. Check the Orbit installation.'
+            self.status = 'Windows OpenSSH unavailable. Check the Orbit installation.'
         self.url = ''
 
-    def verify(self):
+    def verify(self,url,token):
         for delay in [2,3,5,8,10,15]:
-            if self.stop_event.wait(delay):
+            if self.stop_event.wait(delay) or self.url!=url:
                 return
             try:
                 with requests.Session() as client:
                     client.trust_env = False
                     def get(path,headers=None):
-                        return client.get(self.url+path,headers=headers,timeout=6,allow_redirects=False)
+                        return client.get(url+path,headers=headers,timeout=12,allow_redirects=False)
                     if get('/').content != self.html or get('/data').status_code != 401:
                         continue
-                    result = get('/data',{'Authorization':'Bearer '+self.token})
-                    if result.status_code == 200 and 'plans' in result.json():
+                    result = get('/data',{'Authorization':'Bearer '+token})
+                    if result.status_code == 200 and 'plans' in result.json() and self.url==url:
                         self.verified = True
                         self.status = 'Private link verified'
                         return
             except (requests.RequestException,ValueError):
                 continue
-        self.status = 'Could not verify the Cloudflare address. Sharing stopped.'
-        self.close()
+        if self.url==url:
+            self.status = 'Could not verify the address. Sharing stopped.'
+            self.close()
 
     def update(self):
         plans,news = {},[]
@@ -168,7 +178,7 @@ class PhonePanel:
             item.pack(padx=22,pady=6)
             return item
         label('Orbit on iPhone',20)
-        label('Read-only access to your schedule, tasks and headlines through Cloudflare. Keep this QR link private.')
+        label('Read-only access to your schedule, tasks and headlines through localhost.run. Keep this QR link private.')
         note = label('Sharing is off.')
         image = label('')
         def hide():
@@ -179,15 +189,18 @@ class PhonePanel:
                 return
             active = self.session
             note.configure(text=active.status)
-            if active.verified and active.url and not getattr(image,'photo',None):
+            if active.verified and active.url and getattr(image,'address',None)!=active.url:
                 code = qrcode.QRCode(box_size=6,border=4)
                 code.add_data(active.url+'/#'+active.token)
                 image.photo = ImageTk.PhotoImage(code.make_image().convert('RGB'))
+                image.address = active.url
                 image.configure(image=image.photo)
                 w.title('Orbit  /  iPhone  /  Link verified')
-            if not active.url:
+            if not active.url or not active.verified:
+                w.title('Orbit  /  iPhone')
                 image.configure(image='')
                 image.photo = None
+                image.address = None
             w.after(1000,refresh)
         def begin():
             if not self.session:

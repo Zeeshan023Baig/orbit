@@ -10,6 +10,32 @@ import eleven_voice as voice
 
 
 class WebTests(unittest.TestCase):
+    @patch('online._cached',(0,[]))
+    @patch('online._feed')
+    def test_personal_briefing(self,feed):
+        def articles(q):
+            return [(q+str(i),'Publisher','https://example.org',None) for i in range(4)]
+        feed.side_effect = articles
+        rows = online.headlines()
+        self.assertEqual([r[1].split(' | ')[0] for r in rows[:4]],list(online.TOPICS))
+        self.assertEqual(feed.call_count,4)
+        self.assertIn('Cyber. From Publisher',online.answer('news',''))
+        self.assertEqual(feed.call_count,4)
+        online.headlines('soccer')
+        feed.assert_called_with(online.TOPICS['Football'])
+        online.headlines('cyber attacks')
+        feed.assert_called_with(online.TOPICS['Cyber'])
+
+    @patch('online._cached',(0,[]))
+    @patch('online._feed')
+    def test_partial_outage(self,feed):
+        def articles(q):
+            if q==online.TOPICS['Gold']:
+                raise online.requests.Timeout()
+            return [(q,'Publisher','https://example.org',None)]
+        feed.side_effect = articles
+        self.assertEqual(len(online.headlines()),3)
+
     def test_intents(self):
         for words, result in [
             ("what's in the news today", ('news','')),

@@ -25,7 +25,7 @@ Double-click the floating orb, right-click and choose Dashboard, or say "Hey Orb
 
 ## Online questions
 
-- "Hey Orbit, what's in the news today?" reads three recent headlines. The dashboard refreshes on opening or by clicking Refresh. Click a headline for the original article.
+- "Hey Orbit, read the news" prioritizes football (soccer), gold markets, geopolitics and cyberattacks. Orbit rotates through the four feeds, caches them for three minutes and reads up to four headlines.
 - "Give me the latest Formula One news" sends the topic to Google News. General headlines use the India edition with BBC World as fallback. "World news" uses BBC. Headlines are filtered to the last 48 hours and sorted by publication time within the feed sample.
 - "Weather in Chennai" uses [Open-Meteo](https://open-meteo.com/) for geocoding and current conditions. Include a city.
 - "Look up black holes" reads a Wikipedia introduction. "Search the web for cricket scores" asks for an answer inside Orbit. Many public factual questions trigger search automatically. Start with "search the web for" to explicitly request a lookup.
@@ -34,9 +34,9 @@ Double-click the floating orb, right-click and choose Dashboard, or say "Hey Orb
 
 ## iPhone companion
 
-Choose iPhone in the dashboard or right-click the orb and choose iPhone dashboard. Start sharing creates a temporary Cloudflare Quick Tunnel to a loopback-only server. Orbit checks the public page, a rejected anonymous request and an authenticated response before displaying the QR code. Scan it with Camera, open in Safari and use Share > Add to Home Screen. The read-only view shows the laptop's agenda, tasks, theme and headlines. It does not give access to the microphone, mail, files or commands.
+Choose iPhone in the dashboard or right-click the orb and choose iPhone dashboard. Start sharing creates a temporary localhost.run HTTPS tunnel through Windows OpenSSH to a loopback-only server. Orbit checks the public page, a rejected anonymous request and an authenticated response before displaying the QR code. Scan it with Camera, open in Safari and use Share > Add to Home Screen. The read-only view shows the laptop's agenda, tasks, theme and headlines. It does not give access to the microphone, mail, files or commands.
 
-Keep the QR code and address private. The link includes a temporary access credential, saved locally by the phone browser. The relay handles HTTPS traffic. Anyone with the complete link can read the shared data until you stop sharing or exit Orbit. Closing the QR panel keeps sharing active. The laptop must stay awake and connected. Reopen the iPhone panel to stop sharing. Each new sharing session needs a fresh scan. Tasks refresh in under a minute under normal conditions, with calendar and news refreshed about every four minutes.
+Keep the QR code and address private. The link includes a temporary access credential, saved locally by the phone browser. The relay handles HTTPS traffic. Anyone with the complete link can read the shared data until you stop sharing or exit Orbit. Closing the QR panel keeps sharing active. The laptop must stay awake and connected. Reopen the iPhone panel to stop sharing. Each new sharing session or free domain rotation needs a fresh scan. The SSH host key is pinned in windows/relay_hosts. Tasks refresh in under a minute under normal conditions, with calendar and news refreshed about every four minutes.
 
 ## Optional ElevenLabs voice
 

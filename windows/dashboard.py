@@ -107,7 +107,7 @@ class Dashboard:
         def load():
             try:
                 rows = online.headlines()
-                note = ('BBC World' if rows[0][1]=='BBC' else 'Google News India')+'   /   '+datetime.now().strftime('%H:%M') if rows else 'No recent matches'
+                note = ('Your briefing' if ' | ' in rows[0][1] else 'General news')+'   /   '+datetime.now().strftime('%H:%M') if rows else 'No recent matches'
             except Exception:
                 rows, note = [], 'Offline  /  Retry'
             self.post(self.feed_ready,rows,note)

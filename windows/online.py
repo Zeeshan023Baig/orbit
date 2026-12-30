@@ -1,6 +1,9 @@
 """Explicit online requests only. Retrieved text never enters the command parser."""
 import html
 import re
+import threading
+import time
+from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone, timedelta
 from email.utils import parsedate_to_datetime
 from urllib.parse import quote, urlparse
@@ -80,8 +83,54 @@ def feed(url, params):
     return sorted(items,key=lambda row:row[3],reverse=True)[:6]
 
 
+TOPICS = {
+    'Football':'"Premier League" OR "Champions League" OR "La Liga" OR "Manchester United" OR "FIFA" -NFL',
+    'Gold':'"gold price" OR "gold prices" OR "gold futures" OR "bullion prices" OR "spot gold"',
+    'Geopolitics':'geopolitics OR "foreign policy" OR "peace talks" OR "ceasefire" OR "sanctions" OR "diplomatic tensions"',
+    'Cyber':'"cyber attack" OR cyberattack OR ransomware OR "data breach" OR "cyber attacks"',
+}
+_lock = threading.Lock()
+_cached = (0,[])
+
+
+def _mix():
+    global _cached
+    with _lock:
+        if time.monotonic() < _cached[0]:
+            return list(_cached[1])
+        def load(name):
+            try:
+                return [(t,name+' | '+s,u,d) for t,s,u,d in _feed(TOPICS[name])]
+            except (requests.RequestException,ValueError,ET.ParseError):
+                return []
+        with ThreadPoolExecutor(max_workers=4) as pool:
+            groups = list(pool.map(load,TOPICS))
+        rows,seen = [],set()
+        for i in range(6):
+            for group in groups:
+                if i<len(group) and group[i][0].casefold() not in seen:
+                    rows.append(group[i])
+                    seen.add(group[i][0].casefold())
+        if not rows:
+            return _feed('')
+        _cached = (time.monotonic()+180,rows[:12])
+        return list(_cached[1])
+
+
 def headlines(topic=''):
-    topic = topic.strip()[:90]
+    topic = topic.strip().lower()
+    if topic in ('','top','my','today','briefing','headlines','personalized','personalised'):
+        return _mix()
+    for name,aliases in [('Football',('football','soccer')),('Gold',('gold','gold prices','gold price')),
+                         ('Geopolitics',('geopolitics','geopolitical','global politics')),
+                         ('Cyber',('cyber','cyber attack','cyber attacks','cyberattacks','cyber security','cybersecurity'))]:
+        if topic in aliases:
+            return _feed(TOPICS[name])
+    return _feed(topic)
+
+
+def _feed(topic):
+    topic = topic.strip()[:180]
     if topic in ('india','indian','top','national'):
         topic = ''
     if topic in ('world','international','global'):
@@ -120,7 +169,9 @@ def answer(kind,query):
             rows = headlines(query)
             if not rows:
                 return 'I found no matching headlines from the past two days.'
-            return 'Here are the latest headlines. '+' '.join(f'From {s}. {t}.' for t,s,_,_ in rows[:3])
+            count = 4 if ' | ' in rows[0][1] else 3
+            return 'Here are the latest headlines. '+' '.join(
+                (s.replace(' | ','. From ') if ' | ' in s else 'From '+s)+'. '+t+'.' for t,s,_,_ in rows[:count])
         if kind=='weather':
             return weather(query)
         if kind=='wiki':
