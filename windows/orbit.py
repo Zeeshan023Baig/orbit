@@ -4,6 +4,7 @@ from tkinter import ttk, filedialog, messagebox
 from PIL import Image, ImageDraw, ImageTk
 import services as svc
 from dashboard import Dashboard
+from phone import PhonePanel
 import eleven_voice
 
 mutex=ctypes.windll.kernel32.CreateMutexW(None,False,'Local\\OrbitAssistant_v1')
@@ -244,6 +245,8 @@ def settings(tab=3):
 
 
 dashboard=Dashboard(root,post,worker,status,muted,toggle,settings,dispatch)
+mobile=PhonePanel(root)
+dashboard.mobile=mobile
 
 
 def frame(active):
@@ -268,6 +271,7 @@ canvas.tag_bind('mic','<Button-1>',lambda e:toggle())
 canvas.tag_bind('gear','<Button-1>',lambda e:settings())
 menu=tk.Menu(root,tearoff=0)
 menu.add_command(label='Dashboard',command=dashboard.open)
+menu.add_command(label='iPhone dashboard',command=mobile.show)
 menu.add_command(label='Voice settings',command=lambda:settings(4))
 menu.add_command(label='Connections',command=settings)
 menu.add_command(label='Gmail cleanup',command=lambda:settings(1))
@@ -301,4 +305,10 @@ if '--voice-setup' in sys.argv:
     root.after(350,settings,4)
 if '--dashboard' in sys.argv:
     root.after(400,dashboard.open)
-root.mainloop()
+if '--share-phone' in sys.argv:
+    root.after(1000,lambda:mobile.show(dashboard.win,start=True))
+try:
+    root.mainloop()
+finally:
+    if mobile.session:
+        mobile.session.close()

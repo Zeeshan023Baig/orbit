@@ -12,7 +12,7 @@ class LocalTests(TestCase):
     def test_routing(self):
         for text, action in [
             ('how are you doing today', 'talk'),
-            ('explain how a calendar works', 'talk'),
+            ('explain how a calendar works', 'search'),
             ('could you pull up chat g p t for me', 'chat'),
             ('please launch my browser', 'chrome'),
             ('do not open chrome', 'cancel'),

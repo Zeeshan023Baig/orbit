@@ -55,6 +55,9 @@ def route(text):
         if re.search(r'\b(next week|next month|yesterday|last week|next weekend|next (?:'+'|'.join(DAYS)+r'))\b', text):
             return 'range', ''
         return 'plan', 'weekend' if 'weekend' in text else when[1] if when else 'today'
+    from research import automatic
+    if automatic(text):
+        return 'search',text
     return 'talk', text
 
 
@@ -123,14 +126,14 @@ class Conversation:
         self.last = 0
         self.history = []
 
-    def answer(self, text):
+    def answer(self, text, system=None):
         if time.monotonic()-self.last > 120:
             self.history.clear()
         warm = time.monotonic() - self.last < 18 and self.last > 0
         if available_mb() < (512 if warm else 768) or not gpu_ready():
             return 'The laptop is busy. I can still handle your usual commands.'
-        messages = [{'role':'system', 'content':SYSTEM}, *self.history,
-                    {'role':'user','content':text[:400]}]
+        messages = [{'role':'system', 'content':system or SYSTEM}, *self.history,
+                    {'role':'user','content':text[:1800 if system else 400]}]
         try:
             with requests.Session() as client:
                 client.trust_env = False

@@ -28,8 +28,15 @@ Double-click the floating orb, right-click and choose Dashboard, or say "Hey Orb
 - "Hey Orbit, what's in the news today?" reads three recent headlines. The dashboard refreshes on opening or by clicking Refresh. Click a headline for the original article.
 - "Give me the latest Formula One news" sends the topic to Google News. General headlines use the India edition with BBC World as fallback. "World news" uses BBC. Headlines are filtered to the last 48 hours and sorted by publication time within the feed sample.
 - "Weather in Chennai" uses [Open-Meteo](https://open-meteo.com/) for geocoding and current conditions. Include a city.
-- "Look up black holes" reads a [Wikipedia](https://en.wikipedia.org/) introduction. "Search the web for cricket scores" opens a Google search in the default browser. You can type queries for difficult names.
-- These are specific online tools. Local chat has no unrestricted browser or live feed. The respective providers receive your lookup terms. External text is never dispatched as a command.
+- "Look up black holes" reads a Wikipedia introduction. "Search the web for cricket scores" asks for an answer inside Orbit. Many public factual questions trigger search automatically. Start with "search the web for" to explicitly request a lookup.
+- Orbit sends the query to public search providers through DDGS, with Bing RSS and Wikipedia fallbacks. It can read a public HTTPS result and use local Qwen to summarise excerpts. When the model is busy, Orbit can quote a short result instead. Click source names under a typed answer to check the evidence. Some sites block automated requests, require sign-in or use client-side rendering. Results may be stale or incorrect, especially for live scores.
+- Avoid private details in questions sent online. Local actions and calendar commands are handled separately. External text is never dispatched as a command.
+
+## iPhone companion
+
+Choose iPhone in the dashboard or right-click the orb and choose iPhone dashboard. Start sharing creates a temporary Cloudflare Quick Tunnel to a loopback-only server. Orbit checks the public page, a rejected anonymous request and an authenticated response before displaying the QR code. Scan it with Camera, open in Safari and use Share > Add to Home Screen. The read-only view shows the laptop's agenda, tasks, theme and headlines. It does not give access to the microphone, mail, files or commands.
+
+Keep the QR code and address private. The link includes a temporary access credential, saved locally by the phone browser. The relay handles HTTPS traffic. Anyone with the complete link can read the shared data until you stop sharing or exit Orbit. Closing the QR panel keeps sharing active. The laptop must stay awake and connected. Reopen the iPhone panel to stop sharing. Each new sharing session needs a fresh scan. Tasks refresh in under a minute under normal conditions, with calendar and news refreshed about every four minutes.
 
 ## Optional ElevenLabs voice
 

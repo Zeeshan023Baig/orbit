@@ -42,6 +42,7 @@ class Dashboard:
         self.day = 'today'
         self.offset = 0
         self.history = []
+        self.sources = []
         self.loading = False
         self.check_reminders()
 
@@ -182,11 +183,15 @@ class Dashboard:
         self.reply = 'Working...'
         self.draw()
         def job():
+            links = []
             try:
                 cmd,data = brain.route(prompt)
                 if cmd=='talk':
                     answer = self.chat.answer(data)
-                elif cmd in ('news','weather','wiki','search'):
+                elif cmd=='search':
+                    import research
+                    answer,links = research.answer(data)
+                elif cmd in ('news','weather','wiki'):
                     answer = online.answer(cmd,data)
                 elif cmd=='plan':
                     answer = services.plan(day=data)
@@ -198,10 +203,11 @@ class Dashboard:
                     answer = 'Try a news topic, a weather request or a question about your schedule.'
             except Exception:
                 answer = 'That request failed. Check your connection and try again.'
-            self.post(self.answered,prompt,answer)
+            self.post(self.answered,prompt,answer,links)
         self.worker(job)
 
-    def answered(self,prompt,answer):
+    def answered(self,prompt,answer,links):
+        self.sources = links
         self.busy = False
         self.reply = answer
         self.history = (self.history+[(prompt,answer)])[-6:]
@@ -263,6 +269,7 @@ class Dashboard:
         text(92,51,'O R B I T',22,ink,True)
         text(248,52,now.strftime('%A, %d %B'),16,sub)
         text(486,52,now.strftime('%I:%M %p').lstrip('0'),16,ink,True,tag='clock')
+        button(619,34,112,'iPhone',lambda:self.mobile.show(self.win))
         for i,name in enumerate(THEMES):
             button(752+98*i,34,90,name,lambda n=name:self.change_theme(n),name==self.theme)
         button(1064,34,142,'Connections',self.settings)
@@ -336,6 +343,9 @@ class Dashboard:
         else:
             text(720,590,'“Hey Orbit, what’s in the news today?”',19,sub,False,'center')
             text(720,628,'Ask by voice or type below.',15,sub,False,'center')
+        if self.sources and not self.busy:
+            for i,(domain,url) in enumerate(self.sources):
+                bind(text(720+170*(i-(len(self.sources)-1)/2),656,domain[:20],13,accent,True,'center'),lambda u=url:webbrowser.open(u))
         text(720,677,'MIC OFF' if self.muted.is_set() else self.status.get().upper(),13,glow,True,'center','status')
         button(450,704,152,'Enable mic' if self.muted.is_set() else 'Mute mic',self.switch)
         button(612,704,160,'Recent replies',lambda:self.details('This session','\n\n'.join(q+'\n'+a for q,a in reversed(self.history)) or 'No typed requests yet.'))

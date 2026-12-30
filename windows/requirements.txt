@@ -6,3 +6,6 @@ keyring==25.7.0
 pillow==13.0.0
 google-auth-oauthlib==1.6.0
 requests==2.34.2
+ddgs==9.16.3
+qrcode==8.2
+lxml>=5,<7

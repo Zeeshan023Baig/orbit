@@ -1,10 +1,9 @@
 """Explicit online requests only. Retrieved text never enters the command parser."""
 import html
 import re
-import webbrowser
 from datetime import datetime, timezone, timedelta
 from email.utils import parsedate_to_datetime
-from urllib.parse import quote, urlencode, urlparse
+from urllib.parse import quote, urlparse
 from xml.etree import ElementTree as ET
 
 import requests
@@ -25,7 +24,7 @@ def intent(text):
         return 'dashboard',''
     match = re.fullmatch(r'(?:search (?:the web |online |google )?(?:for )?|google )(.*)', t)
     if match and not t.startswith(('search wikipedia for ', 'google calendar')):
-        return 'search',match[1].strip()
+        return 'search',re.sub(r'^(?:the internet|the web|online) (?:for )?', '', match[1].strip())
     match = re.fullmatch(r'(?:look up |wikipedia |search wikipedia for )(.+?)(?: on wikipedia)?',t)
     if match:
         return 'wiki',match[1]
@@ -130,9 +129,8 @@ def answer(kind,query):
             info = get('https://en.wikipedia.org/api/rest_v1/page/summary/'+page).json()
             return 'According to Wikipedia, '+info['extract'][:480]
         if kind=='search' and query:
-            if webbrowser.open('https://www.google.com/search?'+urlencode({'q':query})):
-                return 'I opened a search for '+query+' in your browser.'
-            return 'I could not open the browser.'
+            import research
+            return research.answer(query)[0]
     except (requests.RequestException,ET.ParseError,ValueError,KeyError,IndexError,TypeError):
         return 'I could not verify that online. Check the connection or try another topic.'
     return 'Please include a search term.'
