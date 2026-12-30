@@ -71,7 +71,7 @@ def dispatch(cmd):
             return svc.plan()
         except Exception:
             return 'I could not read your calendar. Check your connection and Orbit settings.'
-    return 'Try open Chrome, open Chat GPT, clean up mail, or read my day.'
+    return 'Try add an event, open Chrome, open Chat GPT, clean up mail, or read my day.'
 
 
 def start():
@@ -127,7 +127,7 @@ def settings(tab=3):
     def button(parent,title,fn):
         ttk.Button(parent,text=title,command=fn).pack(anchor='w',pady=4)
     label(google,'Read the rest of today on your primary Google calendar. Google takes priority over iCloud when connected.')
-    label(google,'Connect Gmail first, then sign in with the same account. Calendar access is read-only.')
+    label(google,'Connect Gmail first, then sign in with the same account. Say Hey Orbit, add an event. Confirm the details by saying confirm event.')
     button(google,'Connect Google Calendar',lambda:run(svc.connect_google_calendar,info.set,'Check Gmail setup and approve both calendar permissions for the same account.'))
     button(google,'Check calendar',lambda:run(lambda:svc.plan(google_only=True),info.set,'Check your network or reconnect Google Calendar.'))
     button(google,'Forget Google Calendar',lambda:forget('google_calendar'))
@@ -204,7 +204,7 @@ def settings(tab=3):
     label(help_tab,'Say “Hey Orbit” followed by a command in the same sentence, or pause until Listening appears.')
     label(help_tab,'Open Chrome    •    Open Chat GPT    •    Open Gmail\nWhat’s my plan?    •    Read my day    •    Clean up mail    •    Mute microphone')
     label(help_tab,'Drag the orb to move it. Click MIC to mute or resume. Right-click for settings or exit. The mic closes while muted. No recordings or transcripts are saved.')
-    label(help_tab,'Voice detection happens locally. Siri and the Windows app operate separately.')
+    label(help_tab,'Say Add an event, then give a title, day and time, and duration. Say confirm event to save. Voice detection happens locally. Siri and the Windows app operate separately.')
     button(help_tab,'Exit Orbit',root.destroy)
 
 

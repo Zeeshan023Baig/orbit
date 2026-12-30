@@ -137,7 +137,7 @@ def launch(name):
     return 'Chrome was not found.'
 
 
-GOOGLE_SCOPES = ['https://www.googleapis.com/auth/calendar.events.owned.readonly',
+GOOGLE_SCOPES = ['https://www.googleapis.com/auth/calendar.events.owned',
                  'https://www.googleapis.com/auth/calendar.calendarlist.readonly']
 CAL_API = 'https://www.googleapis.com/calendar/v3/'
 
@@ -162,8 +162,8 @@ def connect_google_calendar(expected=None):
                                   login_hint=expected, prompt='consent',
                                   authorization_prompt_message=None,
                                   success_message='Return to Orbit to check the calendar connection.')
-    if not creds.refresh_token:
-        raise ValueError('Missing refresh token')
+    if not creds.refresh_token or not set(GOOGLE_SCOPES).issubset(creds.granted_scopes or creds.scopes):
+        raise ValueError('Calendar permissions missing')
     with session(creds) as google:
         response = google.get(CAL_API+'users/me/calendarList/primary',
                               params={'fields':'id'}, timeout=12)
@@ -209,5 +209,27 @@ def plan(google_only=False):
         if not google_only and vault.get_password(SERVICE, 'calendar'):
             return agenda()
         return 'Please connect Google Calendar in Orbit settings first.'
-    with session(Credentials.from_authorized_user_info(json.loads(raw), GOOGLE_SCOPES)) as google:
+    with session(Credentials.from_authorized_user_info(json.loads(raw))) as google:
         return google_schedule(google)
+
+
+def can_create_event():
+    raw = vault.get_password(SERVICE, 'google_calendar')
+    return bool(raw and GOOGLE_SCOPES[0] in json.loads(raw).get('scopes', []))
+
+
+def create_event(title, start, end):
+    from google.oauth2.credentials import Credentials
+    from uuid import uuid4
+    info = json.loads(vault.get_password(SERVICE, 'google_calendar'))
+    if GOOGLE_SCOPES[0] not in info.get('scopes', []):
+        raise ValueError('Reconnect Google Calendar')
+    body = {'id': uuid4().hex, 'summary': title,
+            'start': {'dateTime': start.isoformat()}, 'end': {'dateTime': end.isoformat()}}
+    with session(Credentials.from_authorized_user_info(info)) as google:
+        response = google.post(CAL_API+'calendars/primary/events', json=body,
+                               params={'fields':'id,status'}, timeout=15)
+        response.raise_for_status()
+        result = response.json()
+        if result.get('id') != body['id'] or result.get('status') != 'confirmed':
+            raise ValueError('Save not verified')
