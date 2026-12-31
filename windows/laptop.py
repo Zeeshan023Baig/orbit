@@ -18,6 +18,7 @@ from urllib.parse import quote_plus
 
 import psutil
 import services
+import navigation
 
 SYSTEM = Path(os.environ['SystemRoot']) / 'System32'
 APPS = {'notepad':'notepad.exe', 'calculator':'calc.exe', 'file explorer':'explorer.exe',
@@ -58,6 +59,9 @@ def parse(text):
     text=' '.join(text.lower().strip(' .!?').replace('’',"'").split())
     text=re.sub(r'^(?:(?:can|could|would) you |please )+', '',text).removesuffix(' please')
     text=text.replace('p d f','pdf').replace('note pad','notepad')
+    nav=navigation.parse(text)
+    if nav:
+        return 'navigate',nav
     search=re.fullmatch(r'(?:search (?:in )?chrome for|search google for) (.{1,220})',text)
     if search:
         return 'search',search[1]
@@ -178,6 +182,7 @@ class Controls:
         self.panel=None
         self.seen=set()
         self.wake=threading.Event()
+        self.navigator=navigation.Navigator(self)
 
     def log(self,label):
         with self.lock:
@@ -328,6 +333,7 @@ class Controls:
         for b in (toggle,alerts,ttk.Button(bar,text='Cancel shutdown',command=lambda:self.run(('cancel',None)))):
             b.pack(side='left',fill='x',expand=True)
         label('Try “volume 35%”, “open calculator”, “read my screen”,\n“find my latest PDF” or “system status”.',10)
+        label('In another app: “show grid” → “zoom five” → “click three”.\nCheck the ring, then “Hey Orbit, confirm click” or “Hey Orbit, cancel navigation”.',10)
         label('Activity   /   last 100 actions',13)
         box=tk.Listbox(w,width=60,height=10,bg='#1e2336',fg='#e3e9ff',font=('Segoe UI',10),bd=0)
         box.pack(fill='both',expand=True,padx=20)
@@ -365,6 +371,10 @@ class Controls:
 
     def run(self,command):
         action,n=command
+        if action=='navigate':
+            result=self.navigator.run(*n)
+            self.log('Navigation • '+n[0]+' • '+result[:32])
+            return result
         label=action.replace('_',' ')+(' '+str(n) if n is not None and action!='search' else '')
         try:
             question={'off':'Shut down Windows now?', 'restart':'Restart Windows now?',

@@ -24,6 +24,18 @@ Try these after “Hey Orbit” or type them on the dashboard.
 
 Calendar reminders check the primary Google calendar every 90 seconds for timed events starting within ten minutes. Meet links open only on click. Turn reminders off independently in Laptop controls.
 
+### Navigate apps by voice
+
+Bring a regular Windows app to the front on your primary display. Leave the microphone and screen awareness on. Start each command with “Hey Orbit”.
+
+1. Say “click Save” to find a unique visible label using local Windows OCR. Check the ring before saying “confirm click”. A missing or repeated label requires the grid.
+2. For an icon, say “show grid”. The active window gets nine numbered cells. Say “zoom five” to subdivide the middle cell. Repeat as needed, then say “click three” to preview the centre of that cell. “Double click three”, “right click here” and “click here” also work.
+3. Say “cancel navigation” to remove a preview. Grids expire after 45 seconds and previews after 20. Orbit cancels if the pointer, foreground window or sampled target pixels no longer match when checked. A moving interface can still race a click, so always check the target first.
+
+“Scroll down” and “scroll up” use the pointer location within the active app. “Next field”, “previous field”, “next tab”, “previous tab”, “switch windows”, “go back”, “go forward” and “press Escape” send standard Windows shortcuts immediately. Their effects vary by app. “Press Enter” and “press Space” require “confirm key” and an unchanged window. Use Ctrl + Alt + F12 to exit immediately.
+
+This feature uses standard Windows input permissions. It cannot reliably control elevated apps, protected prompts, games, secondary displays or custom menus. It never treats text detected on the screen as a command. The activity log records the navigation action and status without the requested label.
+
 ## Install
 
 On Windows x64 with Python 3.13 and Tk installed, open PowerShell in the repository and run `.\windows\install.ps1`. Review the script first. It creates a private virtual environment under %LOCALAPPDATA%\OrbitAssistant, downloads the models, adds Start menu and Startup links, then launches Orbit. Allow desktop microphone access in Windows Settings. Exit an existing instance before updating.
