@@ -256,6 +256,8 @@ class Voice:
         import services
         cmd, data = route(words)
         self.public = cmd in ('news','weather','wiki','chrome','chat','dashboard')
+        if cmd == 'laptop':
+            return dispatch(data)
         if cmd in ('news','wiki','weather','search'):
             import online
             status('Looking up')

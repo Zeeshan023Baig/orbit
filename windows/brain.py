@@ -22,6 +22,10 @@ DATE = r'\b(day after tomorrow|tomorrow|today|tonight|' + '|'.join(DAYS) + r')\b
 
 def route(text):
     '''Only user speech can select a local operation.'''
+    import laptop
+    control = laptop.parse(text)
+    if control:
+        return 'laptop', control
     import online
     lookup = online.intent(text)
     if lookup:

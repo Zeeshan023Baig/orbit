@@ -261,7 +261,12 @@ class Dashboard:
             links = []
             try:
                 cmd,data = brain.route(prompt)
-                if cmd=='talk':
+                if cmd=='laptop':
+                    answer = self.dispatch(data)
+                    if data[0]=='screen':
+                        self.post(self.private_screen,answer)
+                        return
+                elif cmd=='talk':
                     answer = self.chat.answer(data)
                 elif cmd=='search':
                     import research
@@ -308,6 +313,13 @@ class Dashboard:
             return result[0]
         # A typed request uses the explicit confirmation dialog even with the mic off.
         return event_dialog(ask,services.create_event,threading.Event(),data)
+
+    def private_screen(self,answer):
+        self.busy=False
+        self.reply='Screen reading complete.'
+        self.draw()
+        if self.win:
+            self.details('Local screen reading',answer)
 
     def answered(self,prompt,answer,links):
         self.sources = links
@@ -379,6 +391,9 @@ class Dashboard:
             button(752+98*i,34,90,name,lambda n=name:self.change_theme(n),name==self.theme)
         button(1064,34,142,'Connections',self.settings)
         button(1218,34,176,'Back to orb   Esc',self.close)
+        if hasattr(self,'controls'):
+            bind(text(720,109,'Laptop controls   ·   Screen '+('ON' if self.controls.screen else 'OFF')+
+                      '   ·   Activity history',13,accent,True,'center','laptop'),self.controls.show)
         rule(46,96,1394,96)
         rect(46,124,354,298,panel)
         text(70,163,'Agenda',24,ink,True)

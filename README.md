@@ -2,6 +2,28 @@
 
 An English voice launcher with offline wake and command recognition, a British male voice and a floating microphone switch. No paid AI service, API key or hosting plan is needed. Calendar and Gmail connections are optional.
 
+## Laptop controls
+
+Right-click the orb and select **Laptop controls & activity**, or use the link under the dashboard toolbar. **Ctrl + Alt + F12** exits Orbit immediately. The orb menu also has an emergency stop. Restart Orbit manually to resume. Exiting cancels pending Orbit timers but cannot undo actions already sent to Windows or Google.
+
+Screen awareness is on by default. It samples the primary display about every 12 seconds using local Windows OCR. Pause before private work. The mic switch is separate. Only the latest reading is kept in memory. Orbit never executes screen text or sends it to cloud speech or chat. Reading it requires confirmation. Unchanged screens can reuse text for up to a minute. Heavy CPU load, low memory and locking Windows can interrupt scanning. The controls panel keeps up to 100 local action labels and timestamps in laptop-controls.json. Pausing screen awareness persists across restarts.
+
+Try these after “Hey Orbit” or type them on the dashboard.
+
+| Request | Result |
+| --- | --- |
+| Open calculator, open Notepad, open File Explorer | Launch a supported Windows app |
+| Open Apple Music, open Spotify and minimise Chrome | Launch music or switch workspace |
+| Pause music, next track, volume 35 percent | Send a media key or change volume. Play and pause share a toggle. |
+| Set brightness to 60 percent | Adjust a supported laptop display |
+| Find my latest PDF | Select the newest PDF in Downloads without opening it |
+| System status | Check CPU and memory use |
+| Start work mode | Open ChatGPT and Google Calendar |
+| Read my screen, pause screen awareness, show activity history | Review visible text or change controls |
+| Shut down in thirty minutes, cancel shutdown | Schedule or cancel a shutdown reminder. Confirm again when due. |
+
+Calendar reminders check the primary Google calendar every 90 seconds for timed events starting within ten minutes. Meet links open only on click. Turn reminders off independently in Laptop controls.
+
 ## Install
 
 On Windows x64 with Python 3.13 and Tk installed, open PowerShell in the repository and run `.\windows\install.ps1`. Review the script first. It creates a private virtual environment under %LOCALAPPDATA%\OrbitAssistant, downloads the models, adds Start menu and Startup links, then launches Orbit. Allow desktop microphone access in Windows Settings. Exit an existing instance before updating.

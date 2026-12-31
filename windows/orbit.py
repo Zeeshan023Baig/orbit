@@ -6,6 +6,7 @@ import services as svc
 from dashboard import Dashboard
 from phone import PhonePanel
 import eleven_voice
+import laptop
 
 mutex=ctypes.windll.kernel32.CreateMutexW(None,False,'Local\\OrbitAssistant_v1')
 if ctypes.windll.kernel32.GetLastError()==183:
@@ -58,6 +59,10 @@ def toggle():
 
 
 def dispatch(cmd):
+    if isinstance(cmd,tuple):
+        return controls.run(cmd)
+    if cmd in ('chrome','chat','gmail','plan','mail','dashboard','mute'):
+        controls.log('Request • '+cmd)
     if cmd=='dashboard':
         post(dashboard.open)
         return 'Opening your dashboard.'
@@ -245,6 +250,7 @@ def settings(tab=3):
 
 
 dashboard=Dashboard(root,post,worker,status,muted,toggle,settings,dispatch)
+controls=dashboard.controls=laptop.Controls(root,post,worker,muted)
 import pocket
 mobile=pocket.Pocket(root) if pocket.credentials() else PhonePanel(root)
 dashboard.mobile=mobile
@@ -272,6 +278,9 @@ canvas.tag_bind('mic','<Button-1>',lambda e:toggle())
 canvas.tag_bind('gear','<Button-1>',lambda e:settings())
 menu=tk.Menu(root,tearoff=0)
 menu.add_command(label='Dashboard',command=dashboard.open)
+menu.add_command(label='Laptop controls & activity',command=controls.show)
+menu.add_command(label='Pause screen awareness',command=lambda:controls.set_screen(False))
+menu.add_command(label='Emergency stop',command=controls.stop)
 menu.add_command(label='iPhone dashboard',command=mobile.show)
 menu.add_command(label='Voice settings',command=lambda:settings(4))
 menu.add_command(label='Connections',command=settings)
@@ -286,10 +295,17 @@ canvas.tag_bind(orb,'<B1-Motion>',drag)
 canvas.tag_bind(orb,'<Double-Button-1>',lambda e:dashboard.open())
 
 
+screen_id=canvas.create_text(78,100,text='SCREEN',fill='#bbffed',font=('Segoe UI',8,'bold'))
+canvas.tag_bind(screen_id,'<Button-1>',lambda e:controls.show())
+
 def paint():
     global phase
     phase+=.23
     on=not muted.is_set()
+    screen='ON' if controls.screen else 'OFF'
+    canvas.itemconfig(screen_id,text='SCREEN '+screen,fill='#bbffed' if controls.screen else '#ffbbaa')
+    if dashboard.win:
+        dashboard.c.itemconfigure('laptop',text='Laptop controls   ·   Screen '+screen+'   ·   Activity history')
     canvas.itemconfig(orb,image=images[int(on)])
     canvas.coords(orb,78,56+(3*math.sin(phase) if on else 0))
     canvas.itemconfig(label_id,text=status.get() if on else 'Muted')
@@ -299,6 +315,7 @@ def paint():
 
 pump()
 paint()
+controls.start()
 worker(start)
 if '--calendar' in sys.argv or '--calendar-setup' in sys.argv:
     root.after(350,settings,0)
